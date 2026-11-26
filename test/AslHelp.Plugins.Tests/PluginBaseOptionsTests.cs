@@ -155,6 +155,41 @@ public sealed class PluginBaseOptionsTests
         Assert.That(() => plugin.Initialize(path), Throws.InvalidOperationException.With.Message.Contains("'lable'"));
     }
 
+    // A colon key sets 1 nested option and merges with the objects that a file spells out.
+    [Test]
+    public void Initialize_WithColonKeys_SetsTheNestedOptions()
+    {
+        string path = WriteOptions("""
+            {
+                "settings": { "splits": { "label": "Splits" } },
+                "settings:boss": { "label": "Boss" },
+                "settings:splits:children:mini": null,
+            }
+            """);
+        FakePlugin plugin = new(_host);
+
+        plugin.Initialize(path);
+
+        Assert.That(_host.Settings, Is.EquivalentTo(
+        [
+            new Setting("splits", "Splits", null, true, null),
+            new Setting("mini", "mini", "splits", true, null),
+            new Setting("boss", "Boss", null, true, null),
+        ]));
+    }
+
+    // A value set in 2 places is a mistake, so the file fails instead of picking 1.
+    [Test]
+    public void Initialize_WithAColonKeyThatSetsAnOptionTwice_ThrowsWithTheKey()
+    {
+        string path = WriteOptions("""{ "settings": { "boss": null }, "settings:boss": null }""");
+        FakePlugin plugin = new(_host);
+
+        Assert.That(
+            () => plugin.Initialize(path),
+            Throws.InvalidOperationException.With.Message.Contains(path).And.Message.Contains("settings:boss"));
+    }
+
     // The message lists the levels, so the author can pick 1.
     [Test]
     public void Initialize_WithAnUnknownLogLevel_ThrowsWithTheLevels()
@@ -428,12 +463,11 @@ public sealed class PluginBaseOptionsTests
         Assert.That(_host.Settings.Select(static setting => setting.Id), Is.EqualTo(ids));
     }
 
-    // A version without a hash or a memory size would match every game, so Initialize fails before it changes vars. A null reads like {}.
-    [TestCase("""{ "versions": { "1.0": {} } }""")]
-    [TestCase("""{ "versions": { "1.0": null } }""")]
-    public void Initialize_VersionWithoutHashOrMemorySize_ThrowsWithTheName(string text)
+    // A version without a hash or a memory size would match every game, so Initialize fails before it changes vars.
+    [Test]
+    public void Initialize_VersionWithoutHashOrMemorySize_ThrowsWithTheName()
     {
-        string path = WriteOptions(text);
+        string path = WriteOptions("""{ "versions": [ { "version": "1.0" } ] }""");
         FakePlugin plugin = new(_host);
 
         using (Assert.EnterMultipleScope())
@@ -445,12 +479,26 @@ public sealed class PluginBaseOptionsTests
         }
     }
 
+    // Version returns the name, so an entry without one fails with its position. A null reads like {}.
+    [TestCase("""{ "versions": [ { "memorySize": 1 }, { "hash": null } ] }""", 1)]
+    [TestCase("""{ "versions": [ { "version": "1.0", "memorySize": 1 }, { "version": "", "memorySize": 1 } ] }""", 2)]
+    [TestCase("""{ "versions": [ { "version": "1.0", "memorySize": 1 }, null ] }""", 2)]
+    public void Initialize_VersionWithoutName_ThrowsWithThePosition(string text, int position)
+    {
+        string path = WriteOptions(text);
+        FakePlugin plugin = new(_host);
+
+        Assert.That(
+            () => plugin.Initialize(path),
+            Throws.InvalidOperationException.With.Message.EqualTo($"Entry {position} of the versions option needs a version."));
+    }
+
     // A hash is 64 hex digits, so a cut-off copy or another character fails with the version and the hash.
     [TestCase("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde")]
     [TestCase("g123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
     public void Initialize_VersionHashThatIsNotSha256_ThrowsWithTheHash(string hash)
     {
-        string path = WriteOptions($$"""{ "versions": { "1.0": { "hash": "{{hash}}" } } }""");
+        string path = WriteOptions($$"""{ "versions": [ { "version": "1.0", "hash": "{{hash}}" } ] }""");
         FakePlugin plugin = new(_host);
 
         Assert.That(
@@ -464,7 +512,7 @@ public sealed class PluginBaseOptionsTests
     {
         using var game = Process.GetCurrentProcess();
         int size = game.MainModule.ModuleMemorySize;
-        string path = WriteOptions($$"""{ "versions": { "1.0": { "memorySize": "0x{{size:X}}" } } }""");
+        string path = WriteOptions($$"""{ "versions": [ { "version": "1.0", "memorySize": "0x{{size:X}}" } ] }""");
         FakePlugin plugin = new(new FakeScriptHost { Game = game, ScriptPath = _host.ScriptPath });
 
         plugin.Initialize(path);

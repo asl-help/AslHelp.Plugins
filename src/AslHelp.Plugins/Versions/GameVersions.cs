@@ -15,12 +15,12 @@ internal sealed class GameVersions
 {
     private const int Sha256HexDigits = 64;
 
-    private readonly Dictionary<string, VersionOptions> _versions;
+    private readonly List<VersionOptions> _versions;
 
     private string? _detected;
     private bool _loggedNone;
 
-    private GameVersions(Dictionary<string, VersionOptions> versions)
+    private GameVersions(List<VersionOptions> versions)
     {
         _versions = versions;
     }
@@ -29,25 +29,31 @@ internal sealed class GameVersions
     ///     Creates the versions of the <c>versions</c> option.
     /// </summary>
     /// <remarks>
-    ///     Checks the hashes here, because the options check of Shared doesn't check the values of a dictionary.
+    ///     Checks the entries here, because the options check of Shared doesn't check the rules of an entry in a list.
     /// </remarks>
-    /// <param name="versions">The versions by name, in the order of the option.</param>
+    /// <param name="versions">The versions in the order of the option.</param>
     /// <returns>
-    ///     The versions or a failure when a version doesn't set a hash or a memory size or its hash isn't 64 hex digits.
+    ///     The versions or a failure when a version doesn't have a name, doesn't set a hash or a memory size or its hash
+    ///     isn't 64 hex digits.
     /// </returns>
-    public static Result<GameVersions> Create(Dictionary<string, VersionOptions> versions)
+    public static Result<GameVersions> Create(List<VersionOptions> versions)
     {
-        foreach (var pair in versions)
+        for (int i = 0; i < versions.Count; i++)
         {
             // Read a JSON null as an empty version, like an empty object.
-            if (pair.Value is null or { Hash: null, MemorySize: null })
+            if (versions[i] is not { Version: { Length: > 0 } name } version)
             {
-                return VersionError.NoHashOrMemorySize(pair.Key);
+                return VersionError.NoName(i + 1);
             }
 
-            if (pair.Value.Hash is { } hash && !IsSha256(hash))
+            if (version is { Hash: null, MemorySize: null })
             {
-                return VersionError.HashInvalid(pair.Key, hash);
+                return VersionError.NoHashOrMemorySize(name);
+            }
+
+            if (version.Hash is { } hash && !IsSha256(hash))
+            {
+                return VersionError.HashInvalid(name, hash);
             }
         }
 
@@ -82,19 +88,19 @@ internal sealed class GameVersions
             return _detected;
         }
 
-        foreach (var pair in _versions)
+        foreach (var version in _versions)
         {
-            if (!Matches(pair.Value, memory).TryUnwrap(out bool matches, out var error))
+            if (!Matches(version, memory).TryUnwrap(out bool matches, out var error))
             {
                 return error;
             }
 
             if (matches)
             {
-                _detected = pair.Key;
-                log.Write(LogLevel.Information, "version: " + pair.Key);
+                _detected = version.Version;
+                log.Write(LogLevel.Information, "version: " + _detected);
 
-                return pair.Key;
+                return _detected;
             }
         }
 

@@ -13,6 +13,9 @@ namespace AslHelp.Plugins.Tests;
 
 public sealed class LiveSplitTests
 {
+    // The 2nd script calls Initialize() in its 1st update {} without a catch, so LiveSplit writes this error line.
+    private const string ErrorLine = "[fail] [Live] Exception thrown: 'System.InvalidOperationException' in 'update' method:";
+
     // The 2nd script writes this line to its log file in startup {}.
     private const string LogLine = "[info] [Live] startup: done";
 
@@ -168,6 +171,22 @@ public sealed class LiveSplitTests
         Assert.That(_logLines.Any(static line => line.EndsWith(LogLine, StringComparison.Ordinal)), Is.True, Describe);
     }
 
+    // The plugin rewrites the error of the script, so its log file gets the frame of the plugin instead of the frames of
+    // LiveSplit and the dynamic call.
+    [Test]
+    public void Script_ThrowsPastThePlugin_LogsTheFramesOfThePlugin()
+    {
+        string error = string.Join("\n", _logLines.SkipWhile(static line => !line.EndsWith(ErrorLine, StringComparison.Ordinal)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(error, Does.Contain("Initialize() only works in startup {}, not in update."), Describe);
+            Assert.That(error, Does.Contain("at AslHelp.Plugins.PluginBase.Initialize("), Describe);
+            Assert.That(error, Does.Contain("at ASL line "), Describe);
+            Assert.That(error, Does.Not.Contain("CallSite.Target"), Describe);
+        }
+    }
+
     // settings["boss"] reads the table row, settings["splits"] stays at the top level although the script set a
     // CurrentDefaultParent and settings["secret"] is under the parent the script added itself.
     [Test]
@@ -252,6 +271,7 @@ public sealed class LiveSplitTests
             bool done = _lines.Contains(StartLine)
                 && _liveLines.Contains(TimerLine)
                 && _logLines.Any(static line => line.EndsWith(LogLine, StringComparison.Ordinal))
+                && _logLines.Any(static line => line.EndsWith(ErrorLine, StringComparison.Ordinal))
                 && _targetLines.Any(static line => line.EndsWith(TargetLine, StringComparison.Ordinal));
             if (done || process.HasExited || clock.Elapsed > _timeout)
             {
@@ -439,8 +459,8 @@ public sealed class LiveSplitTests
                     vars.Helper.Initialize("live.jsonc");
                     vars.Helper.Settings.Add(new object[,]
                     {
-                        { "boss", "Boss", "splits", false, "Split on the boss." },
-                        { "secret", "Secret", "extras", true, null },
+                        { "boss", false, "Boss", "splits", "Split on the boss." },
+                        { "secret", true, "Secret", "extras", null },
                     });
                     settings.CurrentDefaultParent = null;
                     vars.Log("startup: done");
@@ -460,6 +480,16 @@ public sealed class LiveSplitTests
                 string running = vars.Helper.Timer.Phase;
                 vars.Helper.Timer.Reset();
                 File.AppendAllText(@"{{resultPath}}", "timer: " + before + ", " + running + ", " + vars.Helper.Timer.Phase + "\r\n");
+                vars.Thrown = false;
+            }
+
+            update
+            {
+                if (!vars.Thrown)
+                {
+                    vars.Thrown = true;
+                    vars.Helper.Initialize();
+                }
             }
 
             shutdown
@@ -589,9 +619,9 @@ public sealed class LiveSplitTests
             {
                 "gameName": "Target",
                 "logFiles": [ { "path": "target.log" } ],
-                "versions": {
-                    "1.0": { "hash": "{{hash}}" },
-                },
+                "versions": [
+                    { "version": "1.0", "hash": "{{hash}}" },
+                ],
             }
             """;
     }

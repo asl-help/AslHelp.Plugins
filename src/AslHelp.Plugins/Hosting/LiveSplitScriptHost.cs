@@ -168,6 +168,15 @@ internal sealed class LiveSplitScriptHost : IScriptHost
         return Settings.Settings.ContainsKey(id);
     }
 
+    /// <inheritdoc/>
+    /// <exception cref="InvalidOperationException">
+    ///     LiveSplit changed a private field the host reads.
+    /// </exception>
+    public bool IsScriptModule(Module module)
+    {
+        return _script is not null && MethodOf(_script, module) is not null;
+    }
+
     private void Resolve()
     {
         Resolve(_script is null ? CompiledScriptModule() : null);

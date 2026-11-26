@@ -39,8 +39,8 @@ internal sealed class PluginOptions
     public Dictionary<string, SettingOptions> Settings { get; set => field = value ?? []; } = [];
 
     /// <summary>
-    ///     Gets or sets the game versions to detect, by name. <see langword="null"/> sets an empty dictionary.
+    ///     Gets or sets the game versions to detect, in order. <see langword="null"/> sets an empty list.
     /// </summary>
-    [Description("The game versions to detect, by name. The 1st version that matches wins.")]
-    public Dictionary<string, VersionOptions> Versions { get; set => field = value ?? []; } = [];
+    [Description("The game versions to detect, in order. The 1st version that matches wins.")]
+    public List<VersionOptions> Versions { get; set => field = value ?? []; } = [];
 }

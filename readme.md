@@ -273,15 +273,16 @@ vars.Helper.Watchers["level"] = vars.Helper.WatchString(new DeepPointer(world, 0
 
 ## Versions
 
-The `versions` option lists the versions of the game. A version sets a `hash`, a `memorySize` or both. A version that sets both only matches when both match. The plugin checks them against the main module unless the version sets a `module`.
+The `versions` option lists the versions of the game in order. A version has a `version` name and sets a `hash`, a `memorySize` or both. A version that sets both only matches when both match. The plugin checks them against the main module unless the version sets a `module`. 2 entries can have the same name, like the Steam and the GOG build of 1.0.
 
 ```jsonc
 {
-    "versions": {
-        "1.0": { "hash": "<SHA256 of game.exe>" },
-        "1.1": { "memorySize": "0x1A2B000" },
-        "1.1 DLC": { "memorySize": 4096000, "module": "dlc.dll" },
-    },
+    "versions": [
+        { "version": "1.0", "hash": "<SHA256 of the Steam game.exe>" },
+        { "version": "1.0", "hash": "<SHA256 of the GOG game.exe>" },
+        { "version": "1.1", "memorySize": "0x1A2B000" },
+        { "version": "1.1 DLC", "memorySize": 4096000, "module": "dlc.dll" },
+    ],
 }
 ```
 
@@ -322,7 +323,7 @@ A file that got shorter gets read from the top again. Every file gets read from 
 
 ## Options
 
-`game.jsonc` is JSON with comments and trailing commas. An unknown key fails `Initialize`. Point `"$schema"` at `schemas/plugin-options.schema.json` to get completion in an editor. An engine plugin adds its own keys, so an Unreal script points at `schemas/unreal-plugin-options.schema.json`.
+`game.jsonc` is JSON with comments and trailing commas. An unknown key fails `Initialize`. A key like `"unreal:version": "4.27"` sets 1 option inside `unreal` without writing out the object. Point `"$schema"` at `schemas/plugin-options.schema.json` to get completion in an editor. An engine plugin adds its own keys, so an Unreal script points at `schemas/unreal-plugin-options.schema.json`.
 
 ```jsonc
 {
@@ -341,14 +342,14 @@ A file that got shorter gets read from the top again. Every file gets read from 
 | `logLevel` | `information` | Lowest level that reaches the LiveSplit log: `trace`, `debug`, `information`, `warning`, `error`, `off` (or `trce`, `dbug`, `info`, `warn`, `fail`). |
 | `logFiles` | none | Log files with `path`, `logLevel`, `maxLines` (4096) and `linesToErase` (512). |
 | `settings` | none | Settings by id with `label`, `enabled`, `toolTip` and `children`. |
-| `versions` | none | Game versions by name with `hash`, `memorySize` and `module`. See [Versions](#versions). |
+| `versions` | none | Game versions in order with `version`, `hash`, `memorySize` and `module`. See [Versions](#versions). |
 
 ## Settings
 
 `Settings.Add` only works in `startup {}`. The script reads a setting with `settings["boss"]` as usual.
 
 - `Settings.Add(new Dictionary<string, string> { { "boss", "Boss" } })`: id and label. Every setting is enabled and at the top level.
-- `Settings.Add(new object[,] { { "boss", "Boss", "splits", false, "Split on the boss." } })`: columns id, label, parent, enabled, toolTip. A table can stop after any column.
+- `Settings.Add(new object[,] { { "boss", false, "Boss", "splits", "Split on the boss." } })`: a row has (id), (id, label), (id, enabled, parent), (id, enabled, label, parent) or (id, enabled, label, parent, toolTip).
 
 A parent comes before its children and an id can only be added once. A parent can also be a setting the script added with `settings.Add`.
 
@@ -360,7 +361,7 @@ A parent comes before its children and an id can only be added once. A parent ca
 | `vars.LogFormat("hp: {0}", hp)` | Same with a format string. |
 | `LogToFile(path, logLevel, maxLines, linesToErase)` | Adds a log file in the folder of the script. Every argument is optional. The file erases its oldest lines when it grows past `maxLines`. |
 
-`vars.Helper.Log` and `vars.Helper.LogFormat` work too. A script with log files needs `Shutdown()` in `shutdown {}`. Without it the files stay open until LiveSplit closes.
+`vars.Helper.Log` and `vars.Helper.LogFormat` work too. An error in a script action shows the frames of the code that threw instead of the frames of LiveSplit. The log files of the script get the error too. A script with log files needs `Shutdown()` in `shutdown {}`. Without it the files stay open until LiveSplit closes.
 
 ## Timer
 

@@ -168,6 +168,9 @@
   <data name="VersionNoHashOrMemorySize" xml:space="preserve">
     <value>Version {0} needs a hash or a memorySize.</value>
   </data>
+  <data name="VersionNoName" xml:space="preserve">
+    <value>Entry {0} of the versions option needs a version.</value>
+  </data>
   <data name="WatcherNotFound" xml:space="preserve">
     <value>Can't find a watcher called {0}. Register it in init {{}} first.</value>
   </data>

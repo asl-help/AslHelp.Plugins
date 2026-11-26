@@ -42,6 +42,7 @@ public abstract partial class PluginBase
 
     private TimingAlerts? _alerts;
     private Process? _clearedGame;
+    private ScriptExceptionFormatter? _formatter;
     private bool _initialized;
     private PluginLog? _log;
     private PluginMemory? _memory;
@@ -556,6 +557,9 @@ public abstract partial class PluginBase
     /// </remarks>
     public void Shutdown()
     {
+        _formatter?.Uninstall();
+        _formatter = null;
+
         Detach();
         _log?.Dispose();
         _shutDown = true;
@@ -657,6 +661,9 @@ public abstract partial class PluginBase
         _versions = versions;
         _watchers = new(_ticks, log);
         _initialized = true;
+
+        _formatter = new(_scriptHost, log);
+        _formatter.Install();
 
         return this;
     }

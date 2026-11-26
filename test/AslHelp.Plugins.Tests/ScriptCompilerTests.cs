@@ -90,7 +90,7 @@ public sealed class ScriptCompilerTests
             {
                 plugin.Initialize();
                 plugin.Settings.Add(new Dictionary<string, string> { { "splits", "Splits" } });
-                plugin.Settings.Add(new object[,] { { "boss", "Boss", "splits", false, "tip" } });
+                plugin.Settings.Add(new object[,] { { "boss", false, "Boss", "splits", "tip" } });
                 vars.Log(5);
                 vars.LogFormat("hp: {0}", 6);
                 plugin.LogToFile();
@@ -187,7 +187,7 @@ public sealed class ScriptCompilerTests
         var run = Compile("""
             public static object Run(dynamic plugin, dynamic vars)
             {
-                plugin.Initialize(new { versions = new Dictionary<string, object> { { "1.0", new { memorySize = vars.Size } } } });
+                plugin.Initialize(new { versions = new object[] { new { version = "1.0", memorySize = vars.Size } } });
                 IntPtr mz = plugin.Memory.Scan("4D 5A");
                 IntPtr plusOne = plugin.Memory.Scan("4D 5A", 1);
                 IntPtr operand = new IntPtr(vars.Branch) + 1;

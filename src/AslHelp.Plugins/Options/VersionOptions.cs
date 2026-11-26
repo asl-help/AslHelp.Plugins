@@ -33,12 +33,22 @@ internal sealed class VersionOptions
     public string? Module { get; set; }
 
     /// <summary>
-    ///     Writes the rule that a version sets a hash or a memory size into its schema.
+    ///     Gets or sets the name of the version. 2 entries can have the same name, like the Steam and the GOG build of 1 version.
+    /// </summary>
+    [Description("The name of the version. 2 entries can have the same name, like the Steam and the GOG build of 1 version.")]
+    public string Version { get; set; } = "";
+
+    /// <summary>
+    ///     Writes the rules that a version has a name and sets a hash or a memory size into its schema.
     /// </summary>
     /// <param name="writer">The writer of the schema object.</param>
     public static void WriteRules(Utf8JsonWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
+
+        writer.WriteStartArray("required");
+        writer.WriteStringValue("version");
+        writer.WriteEndArray();
 
         writer.WriteStartArray("anyOf");
         WriteRequired(writer, "hash");

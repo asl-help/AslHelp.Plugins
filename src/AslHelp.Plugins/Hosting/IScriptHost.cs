@@ -1,6 +1,7 @@
 using AslHelp.Plugins.Settings;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 
 namespace AslHelp.Plugins.Hosting;
 
@@ -61,4 +62,16 @@ internal interface IScriptHost
     ///     <see langword="true"/> when the setting exists.
     /// </returns>
     bool HasSetting(string id);
+
+    /// <summary>
+    ///     Determines whether a module is the compiled code of an action of the script.
+    /// </summary>
+    /// <remarks>
+    ///     Returns <see langword="false"/> before the 1st use in a script action, because the host only finds the script then.
+    /// </remarks>
+    /// <param name="module">The module.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the module is an action of the script.
+    /// </returns>
+    bool IsScriptModule(Module module);
 }

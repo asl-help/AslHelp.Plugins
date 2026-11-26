@@ -40,6 +40,18 @@ internal abstract record VersionError : ResultError
     {
         return new NoHashOrMemorySizeError(name);
     }
+
+    /// <summary>
+    ///     Creates the error for an entry of the <c>versions</c> option without a version name.
+    /// </summary>
+    /// <param name="position">The position of the entry, from 1.</param>
+    /// <returns>
+    ///     The error.
+    /// </returns>
+    public static VersionError NoName(int position)
+    {
+        return new NoNameError(position);
+    }
 }
 
 file sealed record HashInvalidError(
@@ -58,4 +70,10 @@ file sealed record NoHashOrMemorySizeError(
     string Name) : VersionError
 {
     public override string Message => SR.FormatVersionNoHashOrMemorySize(Name);
+}
+
+file sealed record NoNameError(
+    int Position) : VersionError
+{
+    public override string Message => SR.FormatVersionNoName(Position);
 }

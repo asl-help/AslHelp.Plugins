@@ -53,6 +53,18 @@ public sealed class PluginOptionsTests
             Throws.InvalidOperationException.With.Message.StartsWith($"Can't read the profile {Path.Combine(_folder, "p.json")}."));
     }
 
+    // A file can set 1 option of unreal with a colon key.
+    [Test]
+    public void Initialize_FileWithAColonKey_SetsTheUnrealOption()
+    {
+        File.WriteAllText(Path.Combine(_folder, "game.jsonc"), """{ "unreal:profiles": [ "p.json" ] }""");
+        _plugin!.Initialize("game.jsonc");
+
+        Assert.That(
+            () => _plugin.Unreal,
+            Throws.InvalidOperationException.With.Message.StartsWith($"Can't read the profile {Path.Combine(_folder, "p.json")}."));
+    }
+
     // The configuration is a choice, so a typo fails in startup {} with the spellings it takes.
     [Test]
     public void Initialize_AnUnknownConfiguration_ThrowsWithTheChoices()

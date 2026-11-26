@@ -35,7 +35,7 @@ public sealed class SettingsBuilderTests
         ]));
     }
 
-    // The columns are id, label, parent, enabled and toolTip.
+    // The 5 columns are id, enabled, label, parent and toolTip.
     [Test]
     public void SettingsAdd_WithATableOf5Columns_AddsParentEnabledAndToolTip()
     {
@@ -43,8 +43,8 @@ public sealed class SettingsBuilderTests
 
         _plugin.Settings.Add(new object?[,]
         {
-            { "splits", "Splits", null, true, null },
-            { "boss", "Boss", "splits", false, "tip" },
+            { "splits", true, "Splits", null, null },
+            { "boss", false, "Boss", "splits", "tip" },
         });
 
         Assert.That(_host.Settings, Is.EqualTo(
@@ -54,7 +54,37 @@ public sealed class SettingsBuilderTests
         ]));
     }
 
-    // Fewer columns keep the order and the rest gets the defaults.
+    // The 3 columns are id, enabled and parent, so the label is the id.
+    [Test]
+    public void SettingsAdd_WithATableOf3Columns_UsesTheIdAsLabel()
+    {
+        _plugin!.Initialize();
+
+        _plugin.Settings.Add(new object?[,] { { "splits", true, null }, { "boss", false, "splits" } });
+
+        Assert.That(_host.Settings, Is.EqualTo(
+        [
+            new Setting("splits", "splits", null, true, null),
+            new Setting("boss", "boss", "splits", false, null),
+        ]));
+    }
+
+    // The 4 columns are id, enabled, label and parent.
+    [Test]
+    public void SettingsAdd_WithATableOf4Columns_AddsEnabledLabelAndParent()
+    {
+        _plugin!.Initialize();
+
+        _plugin.Settings.Add(new object?[,] { { "splits", true, "Splits", null }, { "boss", false, "Boss", "splits" } });
+
+        Assert.That(_host.Settings, Is.EqualTo(
+        [
+            new Setting("splits", "Splits", null, true, null),
+            new Setting("boss", "Boss", "splits", false, null),
+        ]));
+    }
+
+    // 1 column is the id and the label.
     [Test]
     public void SettingsAdd_WithATableOf1Column_UsesTheIdAsLabel()
     {
@@ -77,15 +107,15 @@ public sealed class SettingsBuilderTests
         Assert.That(_host.Settings, Is.EqualTo([new Setting("a", "A", null, true, null)]));
     }
 
-    // The message lists the columns, so the author sees which 1 to drop.
+    // The message lists the rows of each width, so the author sees which column to drop.
     [Test]
     public void SettingsAdd_With6Columns_ThrowsWithTheColumns()
     {
         _plugin!.Initialize();
 
         Assert.That(
-            () => _plugin.Settings.Add(new object?[,] { { "boss", "Boss", null, true, null, 1 } }),
-            Throws.ArgumentException.With.Message.Contains("id, label, parent, enabled, toolTip"));
+            () => _plugin.Settings.Add(new object?[,] { { "boss", true, "Boss", null, null, 1 } }),
+            Throws.ArgumentException.With.Message.Contains("(id), (id, label), (id, enabled, parent), (id, enabled, label, parent), (id, enabled, label, parent, toolTip)"));
     }
 
     // The message points at the cell, rows counted from 1.
@@ -107,7 +137,7 @@ public sealed class SettingsBuilderTests
         _plugin!.Initialize();
 
         Assert.That(
-            () => _plugin.Settings.Add(new object?[,] { { "boss", "Boss", "splits" }, { "splits", "Splits", null } }),
+            () => _plugin.Settings.Add(new object?[,] { { "boss", true, "Boss", "splits" }, { "splits", true, "Splits", null } }),
             Throws.ArgumentException.With.Message.Contains("boss").And.Message.Contains("splits"));
     }
 
@@ -172,7 +202,7 @@ public sealed class SettingsBuilderTests
 
         Assert.That(
             () => _plugin.Settings.Add(new object?[1, 0]),
-            Throws.ArgumentException.With.Message.Contains("not 0").And.Message.Contains("id, label"));
+            Throws.ArgumentException.With.Message.Contains("not 0").And.Message.Contains("(id, label)"));
     }
 
     // Every row needs an id, so a null id points at its cell.
@@ -193,7 +223,7 @@ public sealed class SettingsBuilderTests
         _plugin!.Initialize();
 
         Assert.That(
-            () => _plugin.Settings.Add(new object?[,] { { "boss", "Boss", null, "false" } }),
+            () => _plugin.Settings.Add(new object?[,] { { "boss", "false", "Boss", null } }),
             Throws.ArgumentException.With.Message.EqualTo("Settings.Add() row 1: enabled has to be Boolean, not String."));
     }
 
@@ -215,7 +245,7 @@ public sealed class SettingsBuilderTests
         _plugin!.Initialize();
 
         _plugin.Settings.Add(new object?[,] { { "splits" } });
-        _plugin.Settings.Add(new object?[,] { { "boss", "Boss", "splits" } });
+        _plugin.Settings.Add(new object?[,] { { "boss", true, "Boss", "splits" } });
 
         Assert.That(_host.Settings[1], Is.EqualTo(new Setting("boss", "Boss", "splits", true, null)));
     }
@@ -227,7 +257,7 @@ public sealed class SettingsBuilderTests
         _plugin!.Initialize();
         _host.Settings.Add(new Setting("extras", "Extras", null, false, null));
 
-        _plugin.Settings.Add(new object?[,] { { "secret", "Secret", "extras" } });
+        _plugin.Settings.Add(new object?[,] { { "secret", true, "Secret", "extras" } });
 
         Assert.That(_host.Settings[1], Is.EqualTo(new Setting("secret", "Secret", "extras", true, null)));
     }
@@ -251,7 +281,7 @@ public sealed class SettingsBuilderTests
         _plugin!.Initialize();
 
         Assert.That(
-            () => _plugin.Settings.Add(new object?[,] { { "boss", "Boss", "boss" } }),
+            () => _plugin.Settings.Add(new object?[,] { { "boss", true, "Boss", "boss" } }),
             Throws.ArgumentException.With.Message.EqualTo("Can't add setting boss. Its parent boss doesn't exist yet."));
     }
 

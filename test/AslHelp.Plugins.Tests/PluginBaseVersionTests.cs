@@ -40,7 +40,7 @@ public sealed class PluginBaseVersionTests
     [Test]
     public void Version_AHashThatMatches_ReturnsTheNameAndLogsIt()
     {
-        var plugin = Initialize(new Dictionary<string, object> { ["1.0"] = new { hash = HashOf(_game!.MainModule.FileName).ToUpperInvariant() } });
+        var plugin = Initialize(new { version = "1.0", hash = HashOf(_game!.MainModule.FileName).ToUpperInvariant() });
 
         string first = plugin.Version;
         string second = plugin.Version;
@@ -57,7 +57,7 @@ public sealed class PluginBaseVersionTests
     [Test]
     public void Version_AMemorySizeThatMatches_ReturnsTheName()
     {
-        var plugin = Initialize(new Dictionary<string, object> { ["1.0"] = new { memorySize = _game!.MainModule.ModuleMemorySize } });
+        var plugin = Initialize(new { version = "1.0", memorySize = _game!.MainModule.ModuleMemorySize });
 
         Assert.That(plugin.Version, Is.EqualTo("1.0"));
     }
@@ -66,7 +66,7 @@ public sealed class PluginBaseVersionTests
     [Test]
     public void Version_HashMatchesButSizeDoesNot_SkipsTheEntry()
     {
-        var plugin = Initialize(new Dictionary<string, object> { ["1.0"] = new { hash = HashOf(_game!.MainModule.FileName), memorySize = 1 } });
+        var plugin = Initialize(new { version = "1.0", hash = HashOf(_game!.MainModule.FileName), memorySize = 1 });
 
         Assert.That(plugin.Version, Is.Empty);
     }
@@ -78,10 +78,10 @@ public sealed class PluginBaseVersionTests
         int size = _game!.MainModule.ModuleMemorySize;
         File.WriteAllText(Path.Combine(_folder, "game.jsonc"), $$"""
             {
-                "versions": {
-                    "1.1": { "memorySize": {{size}} },
-                    "1.0": { "memorySize": {{size}} },
-                },
+                "versions": [
+                    { "version": "1.1", "memorySize": {{size}} },
+                    { "version": "1.0", "memorySize": {{size}} },
+                ],
             }
             """);
         _plugin = new(_host);
@@ -95,13 +95,22 @@ public sealed class PluginBaseVersionTests
     public void Version_AModuleThatIsNotLoaded_SkipsTheEntry()
     {
         int size = _game!.MainModule.ModuleMemorySize;
-        var plugin = Initialize(new Dictionary<string, object>
-        {
-            ["1.0"] = new { memorySize = size, module = "missing.dll" },
-            ["1.1"] = new { memorySize = size },
-        });
+        var plugin = Initialize(
+            new { version = "1.0", memorySize = size, module = "missing.dll" },
+            new { version = "1.1", memorySize = size });
 
         Assert.That(plugin.Version, Is.EqualTo("1.1"));
+    }
+
+    // 2 builds of 1 version, like Steam and GOG, have the same name, so the 2nd entry of a name still matches.
+    [Test]
+    public void Version_TwoEntriesWithTheSameName_MatchesTheSecond()
+    {
+        var plugin = Initialize(
+            new { version = "1.0", hash = new string('0', 64) },
+            new { version = "1.0", hash = HashOf(_game!.MainModule.FileName) });
+
+        Assert.That(plugin.Version, Is.EqualTo("1.0"));
     }
 
     // A miss logs the hash and the size of the main module once, so the author can copy them into the option.
@@ -109,7 +118,7 @@ public sealed class PluginBaseVersionTests
     public void Version_NoMatch_ReturnsEmptyAndLogsHashAndSize()
     {
         var main = _game!.MainModule;
-        var plugin = Initialize(new Dictionary<string, object> { ["1.0"] = new { memorySize = 1 } });
+        var plugin = Initialize(new { version = "1.0", memorySize = 1 });
 
         string first = plugin.Version;
         string second = plugin.Version;
@@ -131,7 +140,7 @@ public sealed class PluginBaseVersionTests
     [Test]
     public void Version_AfterTheProcessChanged_DetectsAgain()
     {
-        var plugin = Initialize(new Dictionary<string, object> { ["1.0"] = new { memorySize = _game!.MainModule.ModuleMemorySize } });
+        var plugin = Initialize(new { version = "1.0", memorySize = _game!.MainModule.ModuleMemorySize });
         _ = plugin.Version;
 
         using var next = Process.GetCurrentProcess();
@@ -146,7 +155,7 @@ public sealed class PluginBaseVersionTests
     [Test]
     public void Version_NoMatchAfterTheProcessChanged_LogsTheMissAgain()
     {
-        var plugin = Initialize(new Dictionary<string, object> { ["1.0"] = new { memorySize = 1 } });
+        var plugin = Initialize(new { version = "1.0", memorySize = 1 });
         _ = plugin.Version;
 
         using var next = Process.GetCurrentProcess();
@@ -162,11 +171,9 @@ public sealed class PluginBaseVersionTests
     public void Version_AHashOfAModule_MatchesOnlyThatModule()
     {
         string hash = HashOf(KernelPath());
-        var plugin = Initialize(new Dictionary<string, object>
-        {
-            ["main"] = new { hash },
-            ["kernel"] = new { hash, module = "KERNEL32.DLL" },
-        });
+        var plugin = Initialize(
+            new { version = "main", hash },
+            new { version = "kernel", hash, module = "KERNEL32.DLL" });
 
         Assert.That(plugin.Version, Is.EqualTo("kernel"));
     }
@@ -175,10 +182,7 @@ public sealed class PluginBaseVersionTests
     [Test]
     public void Version_SizeMatchesButHashDoesNot_ReturnsEmpty()
     {
-        var plugin = Initialize(new Dictionary<string, object>
-        {
-            ["1.0"] = new { hash = new string('0', 64), memorySize = _game!.MainModule.ModuleMemorySize },
-        });
+        var plugin = Initialize(new { version = "1.0", hash = new string('0', 64), memorySize = _game!.MainModule.ModuleMemorySize });
 
         Assert.That(plugin.Version, Is.Empty);
     }
@@ -257,7 +261,7 @@ public sealed class PluginBaseVersionTests
             .Single(static module => string.Equals(module.ModuleName, "kernel32.dll", StringComparison.OrdinalIgnoreCase)).FileName;
     }
 
-    private FakePlugin Initialize(Dictionary<string, object> versions)
+    private FakePlugin Initialize(params object[] versions)
     {
         _plugin = new(_host);
         _plugin.Initialize(new { versions });

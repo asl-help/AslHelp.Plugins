@@ -16,7 +16,15 @@ namespace AslHelp.Plugins.Settings;
 [SuppressMessage("Performance", "CA1814:Prefer jagged arrays over multidimensional", Justification = "A script writes a table with rows.")]
 public sealed class SettingsBuilder
 {
-    private static readonly string[] _columns = ["id", "label", "parent", "enabled", "toolTip"];
+    // List the columns of a table by its column count, so a row of each width reads like the settings of asl-help always did.
+    private static readonly string[][] _layouts =
+    [
+        ["id"],
+        ["id", "label"],
+        ["id", "enabled", "parent"],
+        ["id", "enabled", "label", "parent"],
+        ["id", "enabled", "label", "parent", "toolTip"],
+    ];
 
     private readonly IScriptHost _scriptHost;
 
@@ -60,8 +68,8 @@ public sealed class SettingsBuilder
     ///     Adds 1 setting per row, in order.
     /// </summary>
     /// <remarks>
-    ///     The columns are id, label, parent, enabled and toolTip. A table can stop after any column. A missing or
-    ///     <see langword="null"/> label is the id and a missing enabled is <see langword="true"/>.
+    ///     A row has (id), (id, label), (id, enabled, parent), (id, enabled, label, parent) or (id, enabled, label, parent, toolTip).
+    ///     A missing or <see langword="null"/> label is the id and a missing enabled is <see langword="true"/>.
     /// </remarks>
     /// <param name="table">The rows.</param>
     /// <exception cref="ArgumentException">
@@ -145,13 +153,14 @@ public sealed class SettingsBuilder
         int columns = table.GetLength(1);
         if (columns is < 1 or > 5)
         {
-            return SettingError.ColumnCount(columns, string.Join(", ", _columns));
+            return SettingError.ColumnCount(columns, string.Join(", ", Array.ConvertAll(_layouts, static layout => $"({string.Join(", ", layout)})")));
         }
 
+        string[] layout = _layouts[columns - 1];
         List<Setting> rows = [];
         for (int row = 0; row < table.GetLength(0); row++)
         {
-            if (!ReadRow(table, row).TryUnwrap(out var setting, out var error))
+            if (!ReadRow(table, row, layout).TryUnwrap(out var setting, out var error))
             {
                 return error;
             }
@@ -162,17 +171,17 @@ public sealed class SettingsBuilder
         return rows;
     }
 
-    private static Result<Setting> ReadRow(object?[,] table, int row)
+    private static Result<Setting> ReadRow(object?[,] table, int row, string[] layout)
     {
         if (table[row, 0] is not string id)
         {
-            return WrongCell(row, 0, typeof(string), table[row, 0]);
+            return WrongCell(row, "id", typeof(string), table[row, 0]);
         }
 
-        if (!Cell(table, row, 1, id).TryUnwrap(out var label, out var error)
-            || !Cell<string?>(table, row, 2, null).TryUnwrap(out var parent, out error)
-            || !Cell(table, row, 3, true).TryUnwrap(out var enabled, out error)
-            || !Cell<string?>(table, row, 4, null).TryUnwrap(out var toolTip, out error))
+        if (!Cell(table, row, layout, "label", id).TryUnwrap(out var label, out var error)
+            || !Cell<string?>(table, row, layout, "parent", null).TryUnwrap(out var parent, out error)
+            || !Cell(table, row, layout, "enabled", true).TryUnwrap(out var enabled, out error)
+            || !Cell<string?>(table, row, layout, "toolTip", null).TryUnwrap(out var toolTip, out error))
         {
             return error;
         }
@@ -180,10 +189,12 @@ public sealed class SettingsBuilder
         return new Setting(id, label, parent, enabled, toolTip);
     }
 
-    // Read a missing column and a null cell as the fallback.
-    private static Result<T> Cell<T>(object?[,] table, int row, int column, T fallback)
+    // Read a column the layout doesn't have and a null cell as the fallback.
+    private static Result<T> Cell<T>(object?[,] table, int row, string[] layout, string column, T fallback)
     {
-        return (column < table.GetLength(1) ? table[row, column] : null) switch
+        int index = Array.IndexOf(layout, column);
+
+        return (index < 0 ? null : table[row, index]) switch
         {
             null => fallback,
             T typed => typed,
@@ -191,9 +202,9 @@ public sealed class SettingsBuilder
         };
     }
 
-    private static SettingError WrongCell(int row, int column, Type expected, object? cell)
+    private static SettingError WrongCell(int row, string column, Type expected, object? cell)
     {
-        return SettingError.WrongCell(row + 1, _columns[column], expected.Name, cell?.GetType().Name ?? "null");
+        return SettingError.WrongCell(row + 1, column, expected.Name, cell?.GetType().Name ?? "null");
     }
 
     private static void ThrowIfFailed(Result result)

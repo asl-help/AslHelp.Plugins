@@ -2,6 +2,7 @@ using AslHelp.Logging;
 using AslHelp.Options;
 using AslHelp.Plugins.Errors;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
@@ -15,6 +16,7 @@ namespace AslHelp.Plugins.Logging;
 /// </summary>
 internal sealed class PluginLog : IDisposable
 {
+    private readonly List<FileSink> _files = [];
     private readonly LogLevel _level;
     private readonly Logger _logger = new();
     private readonly string _scriptFolder;
@@ -93,7 +95,13 @@ internal sealed class PluginLog : IDisposable
             _ = Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
             new FileStream(fullPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite).Dispose();
 
-            _logger.AddSink(new FileSink(fullPath, fileLevel, maxLines, linesToErase));
+            FileSink file = new(fullPath, fileLevel, maxLines, linesToErase);
+            _logger.AddSink(file);
+
+            lock (_files)
+            {
+                _files.Add(file);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -110,6 +118,12 @@ internal sealed class PluginLog : IDisposable
     /// </summary>
     public void Dispose()
     {
+        // Empty the list 1st, so a write from another thread after this point doesn't reach a closed file.
+        lock (_files)
+        {
+            _files.Clear();
+        }
+
         _logger.Dispose();
     }
 
@@ -140,6 +154,30 @@ internal sealed class PluginLog : IDisposable
         if (_logger.IsEnabled(level))
         {
             Emit(level, string.Format(CultureInfo.InvariantCulture, format, args));
+        }
+    }
+
+    /// <summary>
+    ///     Writes a line to the log files only.
+    /// </summary>
+    /// <remarks>
+    ///     Works on any thread.
+    /// </remarks>
+    /// <param name="level">The level of the line.</param>
+    /// <param name="message">The line.</param>
+    public void WriteToFiles(LogLevel level, string message)
+    {
+        LogEvent line = new(level, GameName, message, "", "", 0);
+
+        lock (_files)
+        {
+            foreach (var file in _files)
+            {
+                if (level >= file.MinimumLevel)
+                {
+                    file.Write(line, 0);
+                }
+            }
         }
     }
 

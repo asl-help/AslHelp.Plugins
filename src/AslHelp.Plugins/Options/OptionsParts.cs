@@ -74,7 +74,8 @@ internal sealed class OptionsParts
     ///     Binds every part to an options file.
     /// </summary>
     /// <remarks>
-    ///     The file is JSON with comments and trailing commas. The binder skips its <c>$schema</c> key.
+    ///     The file is JSON with comments and trailing commas. The binder skips its <c>$schema</c> key. A key like
+    ///     <c>"unreal:version"</c> sets <c>version</c> inside <c>unreal</c>.
     /// </remarks>
     /// <param name="folder">The full path of the folder that a relative path starts in.</param>
     /// <param name="relativePath">The path of the file, relative to <paramref name="folder"/>.</param>
@@ -100,9 +101,10 @@ internal sealed class OptionsParts
 
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(path), _jsonc);
+            var document = JsonNode.Parse(File.ReadAllText(path), documentOptions: _jsonc);
+            ColonKeys.Expand(document);
 
-            return Bind(document.RootElement, path, SR.OptionsFileSubject);
+            return Bind(JsonSerializer.SerializeToElement(document), path, SR.OptionsFileSubject);
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -153,11 +155,11 @@ internal sealed class OptionsParts
     /// </exception>
     public string RenderSchema()
     {
-        var schema = OptionsSchemaExporter.Export(_parts[0].OptionsType, SR.OptionsSchemaTitle, allowColonKeys: false);
+        var schema = OptionsSchemaExporter.Export(_parts[0].OptionsType, SR.OptionsSchemaTitle, allowColonKeys: true);
 
         foreach (var part in _parts.Skip(1))
         {
-            Merge(schema, OptionsSchemaExporter.Export(part.OptionsType, SR.OptionsSchemaTitle, allowColonKeys: false), part.OptionsType);
+            Merge(schema, OptionsSchemaExporter.Export(part.OptionsType, SR.OptionsSchemaTitle, allowColonKeys: true), part.OptionsType);
         }
 
         return schema.ToJsonString(_schemaOptions) + "\n";
