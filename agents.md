@@ -1,0 +1,27 @@
+# agents.md
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `just build` | Builds every project. |
+| `just check` | Runs the encoding check, the format check, the build and the tests, the same as CI. Run it before every commit. |
+| `just encoding` | Checks the encoding and the line endings of every tracked file. |
+| `just format` | Formats every file in place. |
+| `just test` | Runs every test. |
+
+If `just check` doesn't find the runtime, set `DOTNET_ROOT` to the .NET install, like `C:\Program Files\dotnet`.
+
+## Rules
+
+- Text files are UTF-8 without a BOM. Git stores them with LF line endings.
+- Text that users read goes in the `SR.resx` of its project. `Microsoft.CodeAnalysis.ResxSourceGenerator` generates the `SR` class. It gets a property for each message and a `Format` method for each message with placeholders, like `SR.FormatFolderNotFound(path)`.
+- `readme.md`, `changelog.md` and this file change in the same commit as the code they describe. `changelog.md` only lists changes to the libraries in `src/`.
+- Commit subjects are lowercase and imperative. Commits don't have a body or trailers.
+
+## Layout
+
+- `src/<Project>`: a project that ships.
+- `test/<Project>.Tests`: tests of a project.
+- `eng/CheckEncoding.cs`: checks the encoding and the line endings. Don't change it in this repo only.
+- A new project also goes into `AslHelp.Plugins.slnx`.
