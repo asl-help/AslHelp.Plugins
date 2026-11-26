@@ -23,6 +23,19 @@ jobs:
           dotnet-version: |
             11.0.x
 
+      - name: submodule
+        run: >
+          git submodule update
+          --init
+          lib/LiveSplit
+
+      - name: livesplit submodules
+        run: >
+          git -C lib/LiveSplit submodule update
+          --init
+          lib/SpeedrunComSharp
+          components/LiveSplit.ScriptableAutoSplit
+
       - name: restore
         run: >
           dotnet restore
@@ -63,6 +76,19 @@ jobs:
         run: >
           dotnet eng/CheckEncoding.cs
 
+      - name: submodule
+        run: >
+          git submodule update
+          --init
+          lib/LiveSplit
+
+      - name: livesplit submodules
+        run: >
+          git -C lib/LiveSplit submodule update
+          --init
+          lib/SpeedrunComSharp
+          components/LiveSplit.ScriptableAutoSplit
+
       - name: restore
         run: >
           dotnet restore
@@ -73,3 +99,4 @@ jobs:
           --no-restore
           --severity info
           --verify-no-changes
+          --exclude lib

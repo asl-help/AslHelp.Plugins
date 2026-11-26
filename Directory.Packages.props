@@ -7,11 +7,11 @@
 
   <!-- AslHelp packages. -->
   <ItemGroup>
-    <PackageVersion Include="AslHelp.Engines" Version="0.0.0-alpha.0.38" />
-    <PackageVersion Include="AslHelp.Engines.Unreal" Version="0.0.0-alpha.0.38" />
-    <PackageVersion Include="AslHelp.Memory" Version="0.1.0-alpha.1.13" />
-    <PackageVersion Include="AslHelp.Memory.Remote" Version="0.1.0-alpha.1.13" />
-    <PackageVersion Include="AslHelp.Shared" Version="0.1.0-alpha.2.13" />
+    <PackageVersion Include="AslHelp.Engines" Version="0.0.0-alpha.0.44" />
+    <PackageVersion Include="AslHelp.Engines.Unreal" Version="0.0.0-alpha.0.44" />
+    <PackageVersion Include="AslHelp.Memory" Version="0.1.0-alpha.1.16" />
+    <PackageVersion Include="AslHelp.Memory.Remote" Version="0.1.0-alpha.1.16" />
+    <PackageVersion Include="AslHelp.Shared" Version="0.1.0-alpha.2.14" />
   </ItemGroup>
 
   <!-- Shared package versions. -->
@@ -39,6 +39,7 @@
   <PropertyGroup>
     <MeziantouPolyfill_IncludedPolyfills>
       M:System.ArgumentNullException.ThrowIfNull(System.Object,System.String);
+      M:System.ArgumentOutOfRangeException.ThrowIfNegative``1(;
       T:System.Diagnostics.CodeAnalysis.NotNullAttribute;
       T:System.Runtime.CompilerServices.CallerArgumentExpressionAttribute;
       T:System.Runtime.CompilerServices.IsExternalInit;

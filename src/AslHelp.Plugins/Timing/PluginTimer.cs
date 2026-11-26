@@ -1,4 +1,5 @@
 using AslHelp.Plugins.Hosting;
+using LiveSplit.Model;
 
 namespace AslHelp.Plugins.Timing;
 
@@ -10,9 +11,6 @@ namespace AslHelp.Plugins.Timing;
 /// </remarks>
 public sealed class PluginTimer
 {
-    private const string Paused = "Paused";
-    private const string Running = "Running";
-
     private readonly IScriptHost _scriptHost;
 
     /// <summary>
@@ -27,7 +25,14 @@ public sealed class PluginTimer
     /// <summary>
     ///     Gets the phase of the timer: <c>NotRunning</c>, <c>Running</c>, <c>Paused</c> or <c>Ended</c>.
     /// </summary>
-    public string Phase => _scriptHost.Timer.Phase;
+    public string Phase => _scriptHost.Timer.Phase switch
+    {
+        TimerPhase.NotRunning => nameof(TimerPhase.NotRunning),
+        TimerPhase.Running => nameof(TimerPhase.Running),
+        TimerPhase.Paused => nameof(TimerPhase.Paused),
+        TimerPhase.Ended => nameof(TimerPhase.Ended),
+        var phase => phase.ToString(),
+    };
 
     /// <summary>
     ///     Sets up game time for the current run.
@@ -45,7 +50,7 @@ public sealed class PluginTimer
         var timer = _scriptHost.Timer;
 
         // Check the phase, because the pause of LiveSplit resumes a paused timer.
-        if (timer.Phase == Running)
+        if (timer.Phase == TimerPhase.Running)
         {
             timer.Pause();
         }
@@ -67,7 +72,7 @@ public sealed class PluginTimer
         var timer = _scriptHost.Timer;
 
         // Resume through the pause of LiveSplit, because it resumes a paused timer.
-        if (timer.Phase == Paused)
+        if (timer.Phase == TimerPhase.Paused)
         {
             timer.Pause();
         }

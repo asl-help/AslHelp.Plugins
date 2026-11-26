@@ -1,9 +1,13 @@
 using AslHelp.Plugins.Settings;
+using LiveSplit.ASL;
+using LiveSplit.Model;
+using LiveSplit.UI;
+using LiveSplit.UI.Components;
+using LiveSplit.View;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq.Expressions;
+using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
 
@@ -13,29 +17,24 @@ namespace AslHelp.Plugins.Hosting;
 ///     Provides the ASL script in the running LiveSplit that created the plugin.
 /// </summary>
 /// <remarks>
-///     Reaches LiveSplit only through reflection, so the plugin doesn't need a compile reference to it.
 ///     Finds the script on the 1st use. That use has to be in a script action, because the search needs the compiled script
 ///     on the stack.
+///     <see cref="ASLScript"/> keeps the game, the actions and the settings in private fields. The host creates the
+///     <see cref="PrivateField"/> delegates for them on the 1st use, because creating the plugin must not load
+///     LiveSplit.ScriptableAutoSplit.
 /// </remarks>
 internal sealed class LiveSplitScriptHost : IScriptHost
 {
     private const string CompiledScriptName = "CompiledScript";
-    private const string ComponentTypeName = "LiveSplit.UI.Components.ASLComponent";
-    private const BindingFlags PrivateField = BindingFlags.Instance | BindingFlags.NonPublic;
-    private const BindingFlags PublicMember = BindingFlags.Instance | BindingFlags.Public;
 
-    private Action<string, bool, string, string?>? _addSetting;
-    private object? _component;
-    private Func<object, Process?>? _getGame;
-    private object? _script;
-    private Action<object, Process?>? _setGame;
-    private Action<string, string>? _setToolTip;
-    private object? _settings;
-    private object? _state;
+    private ASLComponent? _component;
+    private ASLScript? _script;
+    private LiveSplitState? _state;
 
     /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">
-    ///     The 1st use isn't in a script action or LiveSplit doesn't have the members the plugin reads.
+    ///     The 1st use isn't in a script action, the plugin doesn't run in LiveSplit or LiveSplit changed a private field the host
+    ///     reads.
     /// </exception>
     public string CurrentAction
     {
@@ -44,15 +43,14 @@ internal sealed class LiveSplitScriptHost : IScriptHost
             var module = CompiledScriptModule();
             Resolve(module);
 
-            return module is not null && MethodOf(_script!, module) is { } method && ReadProperty(method, "Name") is string name
-                ? name
-                : "unknown";
+            return module is not null && MethodOf(_script!, module) is { } method ? method.Name : "unknown";
         }
     }
 
     /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">
-    ///     The 1st use isn't in a script action or LiveSplit doesn't have the members the plugin reads.
+    ///     The 1st use isn't in a script action, the plugin doesn't run in LiveSplit or LiveSplit changed a private field the host
+    ///     reads.
     /// </exception>
     public Process? Game
     {
@@ -60,19 +58,20 @@ internal sealed class LiveSplitScriptHost : IScriptHost
         {
             Resolve();
 
-            return _getGame!(_script!);
+            return ScriptFields.GetGame(_script!);
         }
         set
         {
             Resolve();
 
-            _setGame!(_script!, value);
+            ScriptFields.SetGame(_script!, value);
         }
     }
 
     /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">
-    ///     The 1st use isn't in a script action or LiveSplit doesn't have the members the plugin reads.
+    ///     The 1st use isn't in a script action, the plugin doesn't run in LiveSplit or LiveSplit changed a private field the host
+    ///     reads.
     /// </exception>
     public string ScriptPath
     {
@@ -81,17 +80,14 @@ internal sealed class LiveSplitScriptHost : IScriptHost
             Resolve();
 
             // Read the public settings control, because ASLComponent keeps its settings in a private field.
-            var getControl = FindMethod(_component!.GetType(), "GetSettingsControl");
-            object layoutMode = Activator.CreateInstance(getControl.GetParameters()[0].ParameterType);
-            object control = getControl.Invoke(_component, [layoutMode]);
-
-            return (string)ReadProperty(control, "ScriptPath")!;
+            return ((ComponentSettings)_component!.GetSettingsControl(LayoutMode.Vertical)).ScriptPath;
         }
     }
 
     /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">
-    ///     The 1st use isn't in a script action or LiveSplit doesn't have the members the plugin reads.
+    ///     The 1st use isn't in a script action, the plugin doesn't run in LiveSplit or LiveSplit changed a private field the host
+    ///     reads.
     /// </exception>
     public IScriptTimer Timer
     {
@@ -105,7 +101,8 @@ internal sealed class LiveSplitScriptHost : IScriptHost
 
     /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">
-    ///     The 1st use isn't in a script action or LiveSplit doesn't have the members the plugin reads.
+    ///     The 1st use isn't in a script action, the plugin doesn't run in LiveSplit or LiveSplit changed a private field the host
+    ///     reads.
     /// </exception>
     public IDictionary<string, object?> Vars
     {
@@ -113,7 +110,17 @@ internal sealed class LiveSplitScriptHost : IScriptHost
         {
             Resolve();
 
-            return field ??= (IDictionary<string, object?>)ReadProperty(_script!, "Vars")!;
+            return _script!.Vars;
+        }
+    }
+
+    private ASLSettings Settings
+    {
+        get
+        {
+            Resolve();
+
+            return field ??= ScriptFields.GetSettings(_script!)!;
         }
     }
 
@@ -122,42 +129,43 @@ internal sealed class LiveSplitScriptHost : IScriptHost
     ///     LiveSplit already has a setting with the id or doesn't have the parent.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     The 1st use isn't in a script action or LiveSplit doesn't have the members the plugin reads.
+    ///     The 1st use isn't in a script action, the plugin doesn't run in LiveSplit or LiveSplit changed a private field the host
+    ///     reads.
     /// </exception>
     public void AddSetting(Setting setting)
     {
-        ResolveSettings();
+        var settings = Settings;
 
-        _addSetting!(setting.Id, setting.Enabled, setting.Label, setting.Parent);
+        // Add through ASLSettings.AddSetting, because ASLSettingsBuilder.Add puts a top-level setting under the
+        // CurrentDefaultParent of the script.
+        settings.AddSetting(setting.Id, setting.Enabled, setting.Label, setting.Parent);
 
         if (setting.ToolTip is not null)
         {
-            _setToolTip!(setting.Id, setting.ToolTip);
+            settings.Builder.SetToolTip(setting.Id, setting.ToolTip);
         }
     }
 
     /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">
-    ///     The 1st use isn't in a script action or LiveSplit doesn't have the members the plugin reads.
+    ///     The 1st use isn't in a script action, the plugin doesn't run in LiveSplit or LiveSplit changed a private field the host
+    ///     reads.
     /// </exception>
     public bool Confirm(string text, string caption)
     {
         Resolve();
 
-        var owner = ReadProperty(_state!, "Form") as IWin32Window;
-
-        return MessageBox.Show(owner, text, caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+        return MessageBox.Show(_state!.Form, text, caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
     }
 
     /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">
-    ///     The 1st use isn't in a script action or LiveSplit doesn't have the members the plugin reads.
+    ///     The 1st use isn't in a script action, the plugin doesn't run in LiveSplit or LiveSplit changed a private field the host
+    ///     reads.
     /// </exception>
     public bool HasSetting(string id)
     {
-        ResolveSettings();
-
-        return ((IDictionary)ReadProperty(_settings!, "Settings")!).Contains(id);
+        return Settings.Settings.ContainsKey(id);
     }
 
     private void Resolve()
@@ -177,38 +185,10 @@ internal sealed class LiveSplitScriptHost : IScriptHost
             throw new InvalidOperationException(SR.HostNotInScript);
         }
 
-        (_component, _state) = FindComponent(actionModule);
-        _script = ReadProperty(_component, "Script")!;
-
-        var scriptType = _script.GetType();
-        var gameField = FindField(scriptType, "_game", PrivateField);
-
-        var script = Expression.Parameter(typeof(object), "script");
-        var game = Expression.Parameter(typeof(Process), "game");
-        var field = Expression.Field(Expression.Convert(script, scriptType), gameField);
-
-        _getGame = Expression.Lambda<Func<object, Process?>>(field, script).Compile();
-        _setGame = Expression.Lambda<Action<object, Process?>>(Expression.Assign(field, game), script, game).Compile();
-    }
-
-    // Add through ASLSettings.AddSetting, because ASLSettingsBuilder.Add puts a top-level setting under the
-    // CurrentDefaultParent of the script.
-    private void ResolveSettings()
-    {
-        Resolve();
-
-        if (_settings is not null)
-        {
-            return;
-        }
-
-        object settings = FindField(_script!.GetType(), "_settings", PrivateField).GetValue(_script);
-        object builder = FindField(settings.GetType(), "Builder", PublicMember).GetValue(settings);
-
-        _addSetting = (Action<string, bool, string, string?>)FindMethod(settings.GetType(), "AddSetting")
-            .CreateDelegate(typeof(Action<string, bool, string, string?>), settings);
-        _setToolTip = (Action<string, string>)FindMethod(builder.GetType(), "SetToolTip").CreateDelegate(typeof(Action<string, string>), builder);
-        _settings = settings;
+        _state = Application.OpenForms.OfType<TimerForm>().FirstOrDefault()?.CurrentState
+            ?? throw new InvalidOperationException(SR.HostLiveSplitNotFound);
+        _component = FindComponent(_state, actionModule);
+        _script = _component.Script;
     }
 
     // Take the nearest compiled action, because an action can start the timer and run onStart {} inside it.
@@ -226,54 +206,30 @@ internal sealed class LiveSplitScriptHost : IScriptHost
     }
 
     // Check the script of the splits first, then the scripts of the layout.
-    private static (object Component, object State) FindComponent(Module actionModule)
+    private static ASLComponent FindComponent(LiveSplitState state, Module actionModule)
     {
-        if (Application.OpenForms["TimerForm"] is not { } timerForm || ReadProperty(timerForm, "CurrentState") is not { } state)
+        foreach (var component in state.Layout.Components.Prepend(state.Run.AutoSplitter?.Component))
         {
-            throw new InvalidOperationException(SR.HostLiveSplitNotFound);
-        }
-
-        var run = ReadProperty(state, "Run");
-        var autoSplitter = run is null ? null : ReadProperty(run, "AutoSplitter");
-        var splitsComponent = autoSplitter is null ? null : ReadProperty(autoSplitter, "Component");
-        if (HasScript(splitsComponent, actionModule))
-        {
-            return (splitsComponent!, state);
-        }
-
-        var layout = ReadProperty(state, "Layout");
-        if (layout is not null && ReadProperty(layout, "Components") is IEnumerable components)
-        {
-            foreach (object? component in components)
+            if (component is ASLComponent { Script: { } script } scriptComponent && MethodOf(script, actionModule) is not null)
             {
-                if (HasScript(component, actionModule))
-                {
-                    return (component!, state);
-                }
+                return scriptComponent;
             }
         }
 
         throw new InvalidOperationException(SR.HostScriptNotFound);
     }
 
-    private static bool HasScript(object? component, Module actionModule)
-    {
-        return component?.GetType().FullName == ComponentTypeName
-            && ReadProperty(component, "Script") is { } script
-            && MethodOf(script, actionModule) is not null;
-    }
-
     // Match the module, because LiveSplit compiles every action of a script into its own assembly.
-    private static object? MethodOf(object script, Module actionModule)
+    private static ASLMethod? MethodOf(ASLScript script, Module actionModule)
     {
-        if (FindField(script.GetType(), "_methods", PrivateField).GetValue(script) is not IEnumerable methods)
+        if (ScriptFields.GetMethods(script) is not { } methods)
         {
             return null;
         }
 
-        foreach (object? method in methods)
+        foreach (var method in methods)
         {
-            if (method is not null && ReadProperty(method, "Module") is Module module && module == actionModule)
+            if (method.Module == actionModule)
             {
                 return method;
             }
@@ -281,23 +237,45 @@ internal sealed class LiveSplitScriptHost : IScriptHost
 
         return null;
     }
+}
 
-    private static FieldInfo FindField(Type type, string name, BindingFlags flags)
-    {
-        return type.GetField(name, flags) ?? throw new InvalidOperationException(SR.FormatHostMemberNotFound(type.Name, name));
-    }
+/// <summary>
+///     Provides the private fields of <see cref="ASLScript"/> that the host reads and writes.
+/// </summary>
+/// <remarks>
+///     Creates each delegate on its 1st use, so a field LiveSplit changed only breaks the members that use it.
+/// </remarks>
+file static class ScriptFields
+{
+    /// <summary>
+    ///     Gets the getter of the game process of a script.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///     LiveSplit changed the field.
+    /// </exception>
+    public static Func<ASLScript, Process?> GetGame => field ??= PrivateField.Getter<ASLScript, Process>("_game");
 
-    private static MethodInfo FindMethod(Type type, string name)
-    {
-        return type.GetMethod(name, PublicMember) ?? throw new InvalidOperationException(SR.FormatHostMemberNotFound(type.Name, name));
-    }
+    /// <summary>
+    ///     Gets the getter of the compiled actions of a script.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///     LiveSplit changed the field.
+    /// </exception>
+    public static Func<ASLScript, ASLScript.Methods?> GetMethods => field ??= PrivateField.Getter<ASLScript, ASLScript.Methods>("_methods");
 
-    private static object? ReadProperty(object target, string name)
-    {
-        var type = target.GetType();
-        var property = type.GetProperty(name, PublicMember)
-            ?? throw new InvalidOperationException(SR.FormatHostMemberNotFound(type.Name, name));
+    /// <summary>
+    ///     Gets the getter of the settings of a script.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///     LiveSplit changed the field.
+    /// </exception>
+    public static Func<ASLScript, ASLSettings?> GetSettings => field ??= PrivateField.Getter<ASLScript, ASLSettings>("_settings");
 
-        return property.GetValue(target);
-    }
+    /// <summary>
+    ///     Gets the setter of the game process of a script.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///     LiveSplit changed the field.
+    /// </exception>
+    public static Action<ASLScript, Process?> SetGame => field ??= PrivateField.Setter<ASLScript, Process>("_game");
 }

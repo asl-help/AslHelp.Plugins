@@ -1,46 +1,65 @@
 using AslHelp.Engines;
-using AslHelp.Memory.Watching;
 using AslHelp.Plugins.Logging;
+using LiveSplit.ComponentUtil;
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 
 namespace AslHelp.Plugins.Watching;
 
 /// <summary>
-///     Represents the watchers of a script by name.
+///     Represents the watchers of a script by name, in the order the script registered them.
 /// </summary>
 /// <remarks>
-///     The keys compare ordinally. The plugin clears the watchers when the game process goes away or changes.
+///     <see cref="PluginBase.Update"/> updates every watcher in 1 round, so chains that share the start of their path read it once.
+///     The names compare ordinally. The plugin clears the watchers when the game process exits or changes.
 /// </remarks>
-public sealed class WatcherRegistry
+[SuppressMessage(
+    "Naming",
+    "CA1710:Identifiers should have correct suffix",
+    Justification = "A registry of watchers by name, which a script reaches as Watchers and never by its type name.")]
+public sealed class WatcherRegistry : IReadOnlyCollection<MemoryWatcher>
 {
-    private readonly Dictionary<string, WatcherCheck> _checks = [with(StringComparer.Ordinal)];
-    private readonly ITickCounter _ticks;
-    private readonly Dictionary<string, WatcherValue> _values = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, int> _indexes = [with(StringComparer.Ordinal)];
+    private readonly PluginLog _log;
+
+    // Keep the names apart from the watchers, because a script can set Name of a watcher after it registered it.
+    private readonly List<string> _names = [];
+    private readonly TickCounter _ticks;
+    private readonly List<MemoryWatcher> _watchers = [];
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="WatcherRegistry"/> class.
     /// </summary>
-    /// <param name="ticks">The tick counter that a watcher source gets for its watcher.</param>
-    internal WatcherRegistry(ITickCounter ticks)
+    /// <param name="ticks">The ticks of the plugin, which a watcher source gets for its watcher.</param>
+    /// <param name="log">The log of the plugin.</param>
+    internal WatcherRegistry(TickCounter ticks, PluginLog log)
     {
         _ticks = ticks;
+        _log = log;
     }
+
+    /// <summary>
+    ///     Gets the number of watchers.
+    /// </summary>
+    public int Count => _watchers.Count;
 
     /// <summary>
     ///     Gets or sets the watcher called <paramref name="name"/>.
     /// </summary>
     /// <remarks>
-    ///     Setting takes a <see cref="Watcher"/> as it is and creates the watcher of an <see cref="IWatcherSource"/>
-    ///     with the ticks of the plugin. Setting a name again replaces its watcher.
-    ///     <see cref="PluginBase.Update"/> checks the latest read of the watcher of a source and logs why it failed, once per reason.
+    ///     Setting takes a LiveSplit <see cref="MemoryWatcher"/> as it is and creates a <see cref="PluginWatcher"/> for an
+    ///     <see cref="IWatcherSource"/>, like a chain. It sets the <c>Name</c> of the watcher. Setting a name again replaces its
+    ///     watcher in the same place.
     /// </remarks>
     /// <param name="name">The name, which is also the member of <c>current</c> that <see cref="MapTo"/> writes.</param>
     /// <returns>
-    ///     The watcher.
+    ///     The LiveSplit watcher.
     /// </returns>
     /// <exception cref="ArgumentException">
-    ///     The value is neither a <see cref="Watcher"/> nor an <see cref="IWatcherSource"/>.
+    ///     The value is neither a <see cref="MemoryWatcher"/> nor an <see cref="IWatcherSource"/>.
     /// </exception>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="name"/> or the value is <see langword="null"/>.
@@ -54,12 +73,9 @@ public sealed class WatcherRegistry
         {
             ArgumentNullException.ThrowIfNull(name);
 
-            if (!_values.TryGetValue(name, out var value))
-            {
-                throw new KeyNotFoundException(SR.FormatWatcherNotFound(name));
-            }
-
-            return value.Watcher;
+            return _indexes.TryGetValue(name, out int index)
+                ? _watchers[index]
+                : throw new KeyNotFoundException(SR.FormatWatcherNotFound(name));
         }
         set
         {
@@ -68,58 +84,77 @@ public sealed class WatcherRegistry
 
             var watcher = value switch
             {
-                Watcher given => given,
-                IWatcherSource source => source.CreateWatcher(_ticks),
+                MemoryWatcher given => given,
+                IWatcherSource source => new PluginWatcher(_ticks, source.CreateWatcher(_ticks), _log),
                 _ => throw new ArgumentException(SR.FormatWatcherValueInvalid(value.GetType().Name), nameof(value)),
             };
 
-            _values[name] = WatcherValue.Create(watcher);
+            watcher.Name = name;
 
-            if (value is IWatcherSource)
+            if (_indexes.TryGetValue(name, out int index))
             {
-                _checks[name] = new WatcherCheck(name, watcher);
+                _watchers[index] = watcher;
+                return;
             }
-            else
-            {
-                _ = _checks.Remove(name);
-            }
+
+            _indexes.Add(name, _watchers.Count);
+            _names.Add(name);
+            _watchers.Add(watcher);
         }
+    }
+
+    /// <summary>
+    ///     Returns an enumerator of the watchers, in the order the script registered them.
+    /// </summary>
+    /// <returns>
+    ///     The enumerator.
+    /// </returns>
+    public List<MemoryWatcher>.Enumerator GetEnumerator()
+    {
+        return _watchers.GetEnumerator();
     }
 
     /// <summary>
     ///     Writes the current value of every watcher into <paramref name="current"/> under its name.
     /// </summary>
     /// <remarks>
-    ///     Pass the <c>current</c> of the script. An unchanged value keeps its box, so the steady state doesn't allocate.
-    ///     A watcher that throws stops the call. The watchers after it keep the values of the last call.
+    ///     Pass the <c>current</c> of the script after the update. The call doesn't read, so an unchanged value keeps its object.
     /// </remarks>
     /// <param name="current">The members to write.</param>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="current"/> is <see langword="null"/>.
     /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     A watcher with <see cref="FailAction.Throw"/> failed to read.
-    /// </exception>
     public void MapTo(IDictionary<string, object?> current)
     {
         ArgumentNullException.ThrowIfNull(current);
 
-        foreach (var pair in _values)
+        for (int i = 0; i < _watchers.Count; i++)
         {
-            current[pair.Key] = pair.Value.Current;
+            current[_names[i]] = _watchers[i].Current;
         }
     }
 
     /// <summary>
-    ///     Checks the watcher of every source and logs why it fails.
+    ///     Resets every watcher, so the next update fills it and isn't a change.
     /// </summary>
-    /// <param name="log">The log of the plugin.</param>
-    internal void Check(PluginLog log)
+    public void ResetAll()
     {
-        foreach (var check in _checks.Values)
+        foreach (var watcher in _watchers)
         {
-            check.Check(log);
+            watcher.Reset();
         }
+    }
+
+    /// <inheritdoc/>
+    IEnumerator<MemoryWatcher> IEnumerable<MemoryWatcher>.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
+
+    /// <inheritdoc/>
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
     }
 
     /// <summary>
@@ -127,7 +162,24 @@ public sealed class WatcherRegistry
     /// </summary>
     internal void Clear()
     {
-        _checks.Clear();
-        _values.Clear();
+        _indexes.Clear();
+        _names.Clear();
+        _watchers.Clear();
+    }
+
+    /// <summary>
+    ///     Updates every watcher once, in the order the script registered them.
+    /// </summary>
+    /// <remarks>
+    ///     Only the round of <see cref="PluginBase.Update"/> calls it, because a 2nd update of a LiveSplit watcher in 1 tick reads
+    ///     again and loses its <c>Changed</c>. A watcher that throws stops the call. The watchers after it keep their values.
+    /// </remarks>
+    /// <param name="game">The game process, which a LiveSplit watcher reads.</param>
+    internal void UpdateAll(Process game)
+    {
+        foreach (var watcher in _watchers)
+        {
+            _ = watcher.Update(game);
+        }
     }
 }

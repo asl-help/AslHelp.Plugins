@@ -33,11 +33,14 @@
   <data name="GameNotOpened" xml:space="preserve">
     <value>Can't open process {0}. {1}.</value>
   </data>
+  <data name="HostFieldNotFound" xml:space="preserve">
+    <value>Can't find the field {0}.{1} of type {2}. This LiveSplit version isn't supported.</value>
+  </data>
+  <data name="HostFieldReadOnly" xml:space="preserve">
+    <value>The field {0}.{1} is readonly. This LiveSplit version isn't supported.</value>
+  </data>
   <data name="HostLiveSplitNotFound" xml:space="preserve">
     <value>Can't find the LiveSplit timer window. The plugin only runs inside LiveSplit.</value>
-  </data>
-  <data name="HostMemberNotFound" xml:space="preserve">
-    <value>Can't find {0}.{1} in LiveSplit. This LiveSplit version isn't supported.</value>
   </data>
   <data name="HostNotInScript" xml:space="preserve">
     <value>The plugin only works in a script action, like startup {}.</value>
@@ -123,6 +126,12 @@
   <data name="OptionsUnknownKey" xml:space="preserve">
     <value>Unknown option {1} in {0}. Use 1 of {2}.</value>
   </data>
+  <data name="PointerUnresolved" xml:space="preserve">
+    <value>The pointer path doesn't resolve. A pointer on the way is null or the module isn't loaded.</value>
+  </data>
+  <data name="PointerWatcherText" xml:space="preserve">
+    <value>{0} at a DeepPointer</value>
+  </data>
   <data name="ScanNotFoundInModule" xml:space="preserve">
     <value>Can't find the signature {0} in module {1}.</value>
   </data>
@@ -147,6 +156,9 @@
   <data name="ShutDown" xml:space="preserve">
     <value>The plugin can't read the game or open log files after shutdown {}.</value>
   </data>
+  <data name="StringTypeInvalid" xml:space="preserve">
+    <value>Unknown ReadStringType {0}. Use AutoDetect, ASCII, UTF8 or UTF16.</value>
+  </data>
   <data name="VersionHashInvalid" xml:space="preserve">
     <value>Version {0} needs a SHA256 hash with 64 hex digits, not {1}.</value>
   </data>
@@ -160,7 +172,7 @@
     <value>Can't find a watcher called {0}. Register it in init {{}} first.</value>
   </data>
   <data name="WatcherValueInvalid" xml:space="preserve">
-    <value>Watchers only take a Watcher or an IWatcherSource, not a {0}.</value>
+    <value>Watchers only take a MemoryWatcher, a chain or an IWatcherSource, not a {0}.</value>
   </data>
   <data name="WatchPointerType" xml:space="preserve">
     <value>Can't watch an {0}. Its size depends on the game, so read it with Memory.ReadPointer.</value>

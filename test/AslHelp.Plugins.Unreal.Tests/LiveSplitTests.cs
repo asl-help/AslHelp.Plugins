@@ -23,7 +23,7 @@ public sealed class LiveSplitTests
     // The 1st script writes this line when old.hp and current.hp differ for the 1st time.
     private const string HpChangedLine = "[info] [Fixture] hp changed";
 
-    // The 2nd script writes this line after 300 updates.
+    // The 2nd script writes this line after 300 updates of its own watcher list.
     private const string PdbDoneLine = "[info] [Pdb] done: hp ";
 
     private const string PluginFile = "asl-help-unreal";
@@ -166,6 +166,21 @@ public sealed class LiveSplitTests
     public void Script_UsesMemoryAndSettings_LogsTheModuleAndTheSetting()
     {
         Assert.That(_lines, Has.One.EndsWith("memory: " + FixturePlayer.ProcessName + ".exe, setting True"), Describe);
+    }
+
+    // The 2nd script keeps its own MemoryWatcherList with chain watchers of the plugin and a watcher of LiveSplit and only calls
+    // UpdateAll(game). 23117 is the MZ at the start of the module.
+    [Test]
+    public void Script_WithItsOwnMemoryWatcherList_WatchesChains()
+    {
+        Assert.That(_pdbLines, Has.One.Match(@"classic: hp \d+, intValue 1337, header 23117, changed (True|False)$"), Describe);
+    }
+
+    // Read and Read<T> read a chain once in init {}, without a watcher.
+    [Test]
+    public void Script_ReadsAChainOnce_LogsTheValues()
+    {
+        Assert.That(_pdbLines, Has.One.EndsWith("read: 1337, 7"), Describe);
     }
 
     // A watcher, Timer, Memory.Read<T> and a file watcher bind through dynamic. 23117 is the MZ at the start of the module.
@@ -433,7 +448,7 @@ public sealed class LiveSplitTests
                         "surface: changed {0}, phase {1}, header {2}, file {3}",
                         vars.Helper.Watchers["hp"].Changed,
                         vars.Helper.Timer.Phase,
-                        vars.Helper.Memory.Read<short>(0),
+                        vars.Helper.Memory.Read<short>(new DeepPointer(0)),
                         Path.GetFileName(vars.Options.Path));
                 }
                 else if (vars.Ticks == 2)
@@ -471,7 +486,7 @@ public sealed class LiveSplitTests
             """;
     }
 
-    // Load the plugin with the debug line of the readme, which also passes the pdb.
+    // Load the plugin with the debug line of the readme, which also passes the pdb. The script keeps its watchers in its own MemoryWatcherList.
     private static string PdbScript(string resultPath)
     {
         return $$"""
@@ -495,20 +510,31 @@ public sealed class LiveSplitTests
 
             init
             {
-                vars.Helper.Watchers["hp"] = vars.Helper.Unreal.GetGWorld().AuthorityGameMode.FixtureData.Hp;
+                var data = vars.Helper.Unreal.GetGWorld().AuthorityGameMode.FixtureData;
+                var hp = vars.Helper.Watch(data.Hp);
+                hp.Name = "hp";
+                var intValue = vars.Helper.Watch(data.IntValue);
+                intValue.Name = "intValue";
+                vars.Watchers = new MemoryWatcherList { hp, intValue, new MemoryWatcher<short>(new DeepPointer(0)) { Name = "header" } };
+                vars.Log("read: " + vars.Helper.Read<int>(data.IntValue) + ", " + vars.Helper.Read(data.Coord).X);
                 vars.Log("profile name: " + vars.Helper.Unreal.ProfileName);
-                vars.Helper.Load();
             }
 
             update
             {
-                vars.Helper.Update();
-                vars.Helper.Watchers.MapTo(current);
+                vars.Watchers.UpdateAll(game);
                 vars.Ticks++;
+
+                if (vars.Ticks == 2)
+                {
+                    vars.Log(
+                        "classic: hp " + vars.Watchers["hp"].Current + ", intValue " + vars.Watchers["intValue"].Current
+                            + ", header " + vars.Watchers["header"].Current + ", changed " + vars.Watchers["hp"].Changed);
+                }
 
                 if (vars.Ticks == 300)
                 {
-                    vars.Log("done: hp " + current.hp);
+                    vars.Log("done: hp " + vars.Watchers["hp"].Current);
                 }
             }
 

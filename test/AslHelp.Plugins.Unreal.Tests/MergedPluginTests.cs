@@ -37,36 +37,75 @@ public sealed class MergedPluginTests
         Assert.That(plugin?.GetType(), Is.Not.Null.And.Not.EqualTo(typeof(Plugin)));
     }
 
-    // An AslHelp reference would fail in LiveSplit, because the AslHelp dlls aren't next to LiveSplit.exe.
+    // An AslHelp reference would fail in LiveSplit, because the AslHelp dlls aren't next to LiveSplit.exe. LiveSplit ships its
+    // own assemblies, so the merge leaves them as references.
     [Test]
-    public void References_AfterTheMerge_ListSystemTextJsonButNoAslHelpAssembly()
+    public void References_AfterTheMerge_ListLiveSplitButNoAslHelpAssembly()
     {
         string[] names = [.. _merged!.GetReferencedAssemblies().Select(static name => name.Name)];
+        string[] liveSplitTypes =
+        [
+            .. _merged.GetTypes()
+                .Select(static type => type.FullName)
+                .Where(static name => name.StartsWith("LiveSplit.", StringComparison.Ordinal)),
+        ];
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(names, Has.None.StartsWith("AslHelp."));
-            Assert.That(names, Does.Contain("System.Text.Json"));
+            Assert.That(names, Is.SupersetOf(["LiveSplit.Core", "LiveSplit.ScriptableAutoSplit", "LiveSplit.View", "System.Text.Json"]));
+            Assert.That(liveSplitTypes, Is.Empty);
         }
     }
 
-    // A reference resolves in the framework or next to LiveSplit.exe with the same version or a redirect.
+    // A reference resolves in the framework, next to LiveSplit.exe or in Components, where LiveSplit loads LiveSplit.ScriptableAutoSplit
+    // from. A signed reference needs the same version or a redirect next to LiveSplit.exe. An unsigned reference binds by name.
     [Test]
-    public void References_InLiveSplit_ResolveNextToLiveSplitOrInTheFramework()
+    public void References_InLiveSplit_ResolveNextToLiveSplitInComponentsOrInTheFramework()
     {
         string liveSplit = LiveSplitFolder.BuildFolder();
         var redirects = Redirects(Path.Combine(liveSplit, "LiveSplit.exe.config"));
 
         var missing = _merged!.GetReferencedAssemblies()
             .Where(name => !File.Exists(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), name.Name + ".dll")))
+            .Where(name => !File.Exists(Path.Combine(liveSplit, "Components", name.Name + ".dll")))
             .Where(name =>
             {
                 string file = Path.Combine(liveSplit, name.Name + ".dll");
-                return !File.Exists(file) || (AssemblyName.GetAssemblyName(file).Version != name.Version && !redirects.Contains(name.Name));
+                return !File.Exists(file)
+                    || (name.GetPublicKeyToken() is { Length: > 0 }
+                        && AssemblyName.GetAssemblyName(file).Version != name.Version
+                        && !redirects.Contains(name.Name));
             })
             .Select(static name => name.FullName);
 
         Assert.That(missing, Is.Empty);
+    }
+
+    // The LiveSplit references of the merged plugin and the assemblies of the LiveSplit build aren't signed, so .NET Framework binds
+    // them by name and ignores the version.
+    [Test]
+    public void LiveSplitReferences_AndTheAssembliesOfTheLiveSplitBuild_AreNotSigned()
+    {
+        string liveSplit = LiveSplitFolder.BuildFolder();
+
+        var references = _merged!.GetReferencedAssemblies()
+            .Where(static name => name.Name.StartsWith("LiveSplit.", StringComparison.Ordinal))
+            .ToArray();
+        var shipped = references
+            .Select(name => new[] { liveSplit, Path.Combine(liveSplit, "Components") }
+                .Select(folder => Path.Combine(folder, name.Name + ".dll"))
+                .First(File.Exists))
+            .Select(AssemblyName.GetAssemblyName)
+            .ToArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                references.Select(static name => name.Name),
+                Is.EquivalentTo(["LiveSplit.Core", "LiveSplit.ScriptableAutoSplit", "LiveSplit.View"]));
+            Assert.That(references.Concat(shipped).Select(static name => name.GetPublicKeyToken() ?? []), Has.All.Empty);
+        }
     }
 
     // ILRepack drops a 2nd resource with the same name, so the SR of each of the 7 merged assemblies has its own resource name.
@@ -114,9 +153,7 @@ public sealed class MergedPluginTests
                 Is.SupersetOf(
                 [
                     "Plugin",
-                    "AslHelp.Memory.Watching.ArrayWatcher`1",
-                    "AslHelp.Memory.Watching.MemoryWatcher`1",
-                    "AslHelp.Memory.Watching.StringWatcher",
+                    // IWatcherSource of a chain returns it, so the watcher base of AslHelp.Memory stays public.
                     "AslHelp.Memory.Watching.Watcher`1",
                     // Only its MergePluginPublicType item in eng/MergePlugin.targets keeps the type of vars.LogFormat public.
                     "AslHelp.Plugins.Logging.LogFormatWriter",
@@ -134,6 +171,9 @@ public sealed class MergedPluginTests
                     "AslHelp.Plugins.Unreal.UnrealPropertySurface",
                     "AslHelp.Plugins.Unreal.UnrealSurface",
                     "AslHelp.Plugins.Watching.FileWatcher",
+                    "AslHelp.Plugins.Watching.PluginStringWatcher",
+                    "AslHelp.Plugins.Watching.PluginWatcher",
+                    "AslHelp.Plugins.Watching.PluginWatcher`1",
                     "AslHelp.Plugins.Watching.WatcherRegistry",
                 ]));
             Assert.That(
@@ -141,7 +181,9 @@ public sealed class MergedPluginTests
                 Has.None.EqualTo("AslHelp.Engines.Unreal.UnrealGame")
                     .And.None.EqualTo("AslHelp.Engines.Unreal.UnrealProfile")
                     .And.None.EqualTo("AslHelp.Engines.Unreal.Paths.UnrealPath")
-                    .And.None.EqualTo("AslHelp.Options.Binding.OptionsBinder"));
+                    .And.None.EqualTo("AslHelp.Options.Binding.OptionsBinder")
+                    .And.None.EqualTo("AslHelp.Memory.Watching.MemoryWatcher`1")
+                    .And.None.EqualTo("AslHelp.Plugins.Watching.PointerWatcher`1"));
         }
     }
 

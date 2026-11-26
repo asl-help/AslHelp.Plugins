@@ -1,6 +1,7 @@
 using AslHelp.Logging;
 using AslHelp.Plugins.Hosting;
 using AslHelp.Plugins.Logging;
+using LiveSplit.Model;
 
 namespace AslHelp.Plugins.Timing;
 

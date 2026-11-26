@@ -30,6 +30,29 @@ public sealed class StructMembersTests
         }
     }
 
+    // A name matches ignoring case like the names of the engines, so current.pos.x reads X.
+    [Test]
+    public void Member_ANameInAnotherCase_FindsTheMember()
+    {
+        dynamic position = new StructMembers(Vector(1f, 2f, 3f));
+
+        Assert.That((float)position.y, Is.EqualTo(2f));
+    }
+
+    // 2 members that only differ by case each read with their exact name.
+    [Test]
+    public void Member_TwoNamesThatDifferByCase_TakesTheExactOne()
+    {
+        dynamic value = new StructMembers(new StructValue("Pair", ["Id", "ID"], [1, 2]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((int)value.Id, Is.EqualTo(1));
+            Assert.That((int)value.ID, Is.EqualTo(2));
+            Assert.That((int)value.id, Is.EqualTo(1));
+        }
+    }
+
     // The message lists the members, so a script author sees the right spelling.
     [Test]
     public void Member_AMissingName_ThrowsWithTheNames()

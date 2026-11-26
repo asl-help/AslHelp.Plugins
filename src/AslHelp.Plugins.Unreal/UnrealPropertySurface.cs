@@ -22,7 +22,7 @@ public sealed class UnrealPropertySurface
     /// <summary>
     ///     Gets the address of the property.
     /// </summary>
-    public IntPtr Address => PluginMemory.ToIntPtr(_property.Address);
+    public IntPtr Address => (IntPtr)_property.Address;
 
     /// <summary>
     ///     Gets the class of the property without a prefix, like <c>IntProperty</c>.

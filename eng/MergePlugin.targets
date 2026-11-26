@@ -22,6 +22,7 @@
   <!--
     LiveSplit ships these next to LiveSplit.exe and the plugin uses the copies LiveSplit loaded.
     Change the list when the master branch of LiveSplit changes them.
+    LiveSplit.Core, LiveSplit.View and LiveSplit.ScriptableAutoSplit aren't in the list, because the build doesn't copy them.
   -->
   <ItemGroup>
     <LiveSplitAssembly Include="Microsoft.Bcl.AsyncInterfaces.dll" />

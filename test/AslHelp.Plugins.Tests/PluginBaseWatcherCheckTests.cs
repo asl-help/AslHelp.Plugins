@@ -1,24 +1,30 @@
-using AslHelp.Memory.Watching;
+using AslHelp.Engines;
 using AslHelp.Plugins.Members;
 using AslHelp.Plugins.Tests.Sample;
 using AslHelp.Plugins.Watching;
+using LiveSplit.ComponentUtil;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using FailAction = AslHelp.Memory.Watching.FailAction;
 
 namespace AslHelp.Plugins.Tests;
 
 public sealed class PluginBaseWatcherCheckTests
 {
+    private NativeBlocks _blocks = new();
+    private Process? _game;
     private FakePlugin? _plugin;
     private TraceRecorder? _trace;
 
     [SetUp]
     public void SetUp()
     {
-        _plugin = new(new FakeScriptHost());
+        _blocks = new();
+        _game = Process.GetCurrentProcess();
+        _plugin = new(new FakeScriptHost { Game = _game });
         _plugin.Initialize();
         _trace = new();
     }
@@ -28,6 +34,8 @@ public sealed class PluginBaseWatcherCheckTests
     {
         _plugin?.Shutdown();
         _trace?.Dispose();
+        _game?.Dispose();
+        _blocks.Dispose();
     }
 
     // The line is the message of Watcher.Error as it is, logged once.
@@ -58,53 +66,60 @@ public sealed class PluginBaseWatcherCheckTests
         Assert.That(WatcherLines("hp").Select(static line => line.Text), Is.EqualTo(["watcher hp: The pipe is closed."]));
     }
 
-    // The check only looks at the latest read, so a watcher nobody uses doesn't read and doesn't log ok.
+    // The watcher logs inside its own update, so the line is there right after the update that failed.
     [Test]
-    public void Update_ASourceWatcherNobodyReads_DoesntReadOrLog()
+    public void Update_AFailedRead_LogsInTheSameUpdate()
     {
         FakeWatcherSource<int> source = new(1) { Error = new FakeError("The pointer is 0.") };
         _plugin!.Watchers["hp"] = source;
 
-        Update(200);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(source.Created[0].Reads, Is.Zero);
-            Assert.That(WatcherLines("hp"), Is.Empty);
-        }
-    }
-
-    // The check runs on every update, so a failed read of MapTo shows up on the next one.
-    [Test]
-    public void Update_AfterAFailedRead_LogsTheReason()
-    {
-        FakeWatcherSource<int> source = new(1) { Error = new FakeError("The pointer is 0.") };
-        _plugin!.Watchers["hp"] = source;
-        Dictionary<string, object?> current = [];
-
-        RunTicks(_plugin.Watchers, current, 1);
-        int linesAfterRead = WatcherLines("hp").Length;
         Update(1);
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(linesAfterRead, Is.Zero);
-            Assert.That(WatcherLines("hp").Select(static line => line.Text), Is.EqualTo(["watcher hp: The pointer is 0."]));
-        }
+        Assert.That(WatcherLines("hp").Select(static line => line.Text), Is.EqualTo(["watcher hp: The pointer is 0."]));
     }
 
-    // KeepOld still has an Error, so the check logs the reason and the script keeps the last good value.
+    // A watcher of a script list logs on its own update, so the log doesn't need Helper.Update().
     [Test]
-    public void Update_AFailingWatcherWithKeepOld_LogsTheReasonAndKeepsTheValue()
+    public void UpdateAll_AWatcherOfAScriptListThatFailsAndReadsAgain_LogsTheReasonOnceThenOk()
+    {
+        FakeWatcherSource<int> source = new(1) { Error = new FakeError("The pointer is 0.") };
+        var watcher = _plugin!.Watch(source);
+        watcher.Name = "hp";
+        MemoryWatcherList watchers = [watcher];
+
+        UpdateAll(watchers, 100);
+        source.Created[0].ReadError = null;
+        UpdateAll(watchers, 100);
+
+        Assert.That(
+            WatcherLines("hp"),
+            Is.EqualTo([(TraceEventType.Warning, "watcher hp: The pointer is 0."), (TraceEventType.Information, "watcher hp: ok")]));
+    }
+
+    // A watcher without a name logs under its text, like the path of a chain.
+    [Test]
+    public void UpdateAll_AWatcherWithoutAName_LogsUnderItsText()
+    {
+        dynamic root = new MemberChain(SampleObject.CreateWorld().Path);
+        MemoryWatcherList watchers = [_plugin!.Watch((IWatcherSource)root.Boss.Health)];
+
+        UpdateAll(watchers, 2);
+
+        Assert.That(
+            WatcherLines("World.Boss.Health").Select(static line => line.Text),
+            Is.EqualTo(["watcher World.Boss.Health: Can't read World.Boss.Health: World.Boss is null."]));
+    }
+
+    // DontUpdate still logs the reason and the script keeps the last good value.
+    [Test]
+    public void Update_AFailingWatcherWithDontUpdate_LogsTheReasonAndKeepsTheValue()
     {
         FakeWatcherSource<int> source = new(5);
         _plugin!.Watchers["hp"] = source;
-        var watcher = source.Created[0];
         Dictionary<string, object?> current = [];
 
         RunTicks(_plugin.Watchers, current, 1);
-        watcher.FailAction = FailAction.KeepOld;
-        watcher.ReadError = new FakeError("The pointer is 0.");
+        source.Created[0].ReadError = new FakeError("The pointer is 0.");
         RunTicks(_plugin.Watchers, current, 2);
 
         using (Assert.EnterMultipleScope())
@@ -114,39 +129,42 @@ public sealed class PluginBaseWatcherCheckTests
         }
     }
 
-    // Throw sets Error before the read throws, so the check logs the reason of the read that threw.
+    // SetZeroOrNull clears the value and logs the reason once like DontUpdate.
     [Test]
-    public void Update_AFailingWatcherWithThrow_LogsTheReason()
+    public void Update_AFailingWatcherWithSetZeroOrNull_LogsTheReasonAndClearsTheValue()
     {
-        FakeWatcherSource<int> source = new(1) { Error = new FakeError("The pointer is 0.") };
+        FakeWatcherSource<int> source = new(5);
         _plugin!.Watchers["hp"] = source;
-        source.Created[0].FailAction = FailAction.Throw;
+        ((MemoryWatcher)_plugin.Watchers["hp"]).FailAction = MemoryWatcher.ReadFailAction.SetZeroOrNull;
         Dictionary<string, object?> current = [];
 
-        _plugin.Update();
-        Assert.That(() => _plugin.Watchers.MapTo(current), Throws.InvalidOperationException);
-        Update(1);
+        RunTicks(_plugin.Watchers, current, 1);
+        source.Created[0].ReadError = new FakeError("The pointer is 0.");
+        RunTicks(_plugin.Watchers, current, 2);
 
-        Assert.That(WatcherLines("hp"), Is.EqualTo([(TraceEventType.Warning, "watcher hp: The pointer is 0.")]));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(current["hp"], Is.Null);
+            Assert.That(WatcherLines("hp").Select(static line => line.Text), Is.EqualTo(["watcher hp: The pointer is 0."]));
+        }
     }
 
-    // A disabled watcher skips its reads and keeps the error of the last one, so the check doesn't log ok for it.
+    // A disabled watcher skips its reads and keeps the error of the last one, so it doesn't log ok.
     [Test]
     public void Update_AFailedWatcherThatIsDisabled_DoesntLogOk()
     {
         FakeWatcherSource<int> source = new(1) { Error = new FakeError("The pointer is 0.") };
         _plugin!.Watchers["hp"] = source;
-        var watcher = source.Created[0];
         Dictionary<string, object?> current = [];
 
         RunTicks(_plugin.Watchers, current, 1);
-        watcher.Enabled = false;
-        watcher.ReadError = null;
+        ((MemoryWatcher)_plugin.Watchers["hp"]).Enabled = false;
+        source.Created[0].ReadError = null;
         RunTicks(_plugin.Watchers, current, 200);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(watcher.Reads, Is.EqualTo(1));
+            Assert.That(source.Created[0].Reads, Is.EqualTo(1));
             Assert.That(WatcherLines("hp").Select(static line => line.Text), Is.EqualTo(["watcher hp: The pointer is 0."]));
         }
     }
@@ -190,7 +208,7 @@ public sealed class PluginBaseWatcherCheckTests
         }
     }
 
-    // The check reads Watcher.Error of the watcher the script got, so the source doesn't create a 2nd one and FailAction stays Clear.
+    // The watcher logs from Watcher.Error of its own watcher, so the source creates 1 watcher, which keeps the old value on a failure.
     [Test]
     public void Update_ASource_CreatesOnly1Watcher()
     {
@@ -203,20 +221,20 @@ public sealed class PluginBaseWatcherCheckTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(source.Created, Has.Count.EqualTo(1));
-            Assert.That(source.Created[0].FailAction, Is.EqualTo(FailAction.Clear));
+            Assert.That(source.Created[0].FailAction, Is.EqualTo(FailAction.KeepOld));
         }
     }
 
-    // Only the watcher of a source gets a check, so a watcher set as it is doesn't.
+    // A LiveSplit watcher in Watchers doesn't log its failed reads.
     [Test]
-    public void Update_AWatcherSetAsAWatcher_IsntChecked()
+    public void Update_ALiveSplitWatcherThatFails_DoesntLog()
     {
-        _plugin!.Watchers["hp"] = new FakeWatcher<int>(new ZeroTicks()) { ReadError = new FakeError("The pointer is 0.") };
+        _plugin!.Watchers["lives"] = new MemoryWatcher<int>(new IntPtr(0x10));
         Dictionary<string, object?> current = [];
 
         RunTicks(_plugin.Watchers, current, 200);
 
-        Assert.That(WatcherLines("hp"), Is.Empty);
+        Assert.That(WatcherLines("lives"), Is.Empty);
     }
 
     // A replaced source stops reading and the line has the reason of the new one.
@@ -239,17 +257,16 @@ public sealed class PluginBaseWatcherCheckTests
         }
     }
 
-    // A source replaced by a plain watcher drops its check, so the old source doesn't read or log after the set.
+    // A source replaced by a LiveSplit watcher stops reading, so the old source doesn't log after the set.
     [Test]
-    public void Update_ASourceReplacedByAWatcher_StopsCheckingTheSource()
+    public void Update_ASourceReplacedByALiveSplitWatcher_StopsReadingTheSource()
     {
         FakeWatcherSource<int> source = new(1) { Error = new FakeError("The pointer is 0.") };
         _plugin!.Watchers["hp"] = source;
         Dictionary<string, object?> current = [];
         RunTicks(_plugin.Watchers, current, 1);
-        Update(1);
 
-        _plugin.Watchers["hp"] = new FakeWatcher<int>(new ZeroTicks());
+        _plugin.Watchers["hp"] = new MemoryWatcher<int>(_blocks.Allocate(BitConverter.GetBytes(5)));
         source.Created[0].ReadError = null;
         RunTicks(_plugin.Watchers, current, 200);
 
@@ -277,21 +294,27 @@ public sealed class PluginBaseWatcherCheckTests
         }
     }
 
-    // exit {} drops the checks with the watchers, so the failed read of an old source doesn't get a line.
+    // exit {} drops the watchers, so a source of the old process doesn't read or get a line.
     [Test]
     public void Update_AfterExit_ChecksNothing()
     {
-        FakeWatcherSource<int> source = new(1) { Error = new FakeError("The pointer is 0.") };
+        FakeWatcherSource<int> source = new(1);
         _plugin!.Watchers["hp"] = source;
         Dictionary<string, object?> current = [];
         RunTicks(_plugin.Watchers, current, 1);
 
         _plugin.Exit();
+        source.Created[0].ReadError = new FakeError("The pointer is 0.");
         Update(200);
 
-        Assert.That(WatcherLines("hp"), Is.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(source.Created[0].Reads, Is.EqualTo(1));
+            Assert.That(WatcherLines("hp"), Is.Empty);
+        }
     }
-    // 8 reading sources put the check into the measured ticks. It measures like the steady state tests of PluginBaseTests.
+
+    // 8 reading sources put the log check into the measured ticks. It measures like the steady state tests of PluginBaseTests.
     [Test]
     public void Update_WithSourceWatchersInTheSteadyState_AllocatesNothing()
     {
@@ -348,11 +371,42 @@ public sealed class PluginBaseWatcherCheckTests
         }
     }
 
+    // The engine can't check the step on the null Boss, so the 1st read after Boss is there logs the typo once as an error.
+    [Test]
+    public void Update_AChainWithAMemberTheClassDoesntHave_LogsOneErrorWithTheChainText()
+    {
+        var world = SampleObject.CreateWorld();
+        dynamic root = new MemberChain(world.Path);
+        MemoryWatcherList watchers = [_plugin!.Watch((IWatcherSource)root.Boss.Healht)];
+
+        UpdateAll(watchers, 2);
+        SampleObject boss = new("Boss", "Boss");
+        boss.Members["Health"] = 500;
+        world.Members["Boss"] = boss;
+        UpdateAll(watchers, 100);
+
+        Assert.That(
+            WatcherLines("World.Boss.Healht"),
+            Is.EqualTo(
+            [
+                (TraceEventType.Warning, "watcher World.Boss.Healht: Can't read World.Boss.Healht: World.Boss is null."),
+                (TraceEventType.Error, "watcher World.Boss.Healht: Boss doesn't have a member Healht."),
+            ]));
+    }
+
     private void Update(int count)
     {
         for (int i = 0; i < count; i++)
         {
             _plugin!.Update();
+        }
+    }
+
+    private void UpdateAll(MemoryWatcherList watchers, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            watchers.UpdateAll(_game!);
         }
     }
 
@@ -377,9 +431,4 @@ public sealed class PluginBaseWatcherCheckTests
                 .Select(line => (line.Type, line.Line.Substring(line.Line.IndexOf(label, StringComparison.Ordinal)))),
         ];
     }
-}
-
-file sealed class ZeroTicks : ITickCounter
-{
-    public long Value => 0;
 }

@@ -24,12 +24,12 @@ public sealed class UnrealSurface
     /// <summary>
     ///     Initializes a new instance of the <see cref="UnrealSurface"/> class.
     /// </summary>
-    /// <param name="unrealGame">The game, attached with a catalog.</param>
+    /// <param name="unrealGame">The game, attached with a selection.</param>
     internal UnrealSurface(UnrealGame unrealGame)
     {
         _unrealGame = unrealGame;
 
-        // Take the pick of the game, because an attach with a catalog always sets it.
+        // Take the pick of the game, because an attach with a selection always sets it.
         _selection = unrealGame.Selection!;
     }
 
@@ -42,10 +42,7 @@ public sealed class UnrealSurface
     ///     Gets the profile document that the plugin picked, like <c>Profiles/unreal4-4.18.3-win-x64-shipping.json</c> for a shipped
     ///     document or the full path of a file of <c>unreal.profiles</c>.
     /// </summary>
-    /// <remarks>
-    ///     The plugin only adds shipped documents and files, which both have a source.
-    /// </remarks>
-    public string ProfileName => _selection.Entry.Source!;
+    public string ProfileName => _selection.Entry.Source;
 
     /// <summary>
     ///     Gets the chain that starts at the <c>GEngine</c> global, like <c>GetGEngine().GameViewport.World</c>.

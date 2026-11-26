@@ -129,13 +129,20 @@ public sealed class MemberChainKeyTests
         Assert.That(size.ToString(), Is.EqualTo("World.Player.Größe_日本"));
     }
 
-    // A member compares ordinally like in the game, so a wrong case is a typo.
+    // A member name matches ignoring case like the names of the engines, but a member with the exact name wins.
     [Test]
-    public void Member_TheWrongCase_ThrowsWithTheStep()
+    public void Member_AnotherCase_FindsTheMemberAndTheExactNameWins()
     {
         dynamic chain = Player();
+        object health = chain.health;
+        object other = chain.HEALTH;
+        ((SampleObject)_world.Members["Player"]!).Members["health"] = 5;
 
-        Assert.That(() => _ = chain.health, Throws.InvalidOperationException.With.Message.EqualTo("Player doesn't have a member health."));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(((MemberChain)other).Read().Unwrap(), Is.EqualTo(100));
+            Assert.That(((MemberChain)health).Read().Unwrap(), Is.EqualTo(5));
+        }
     }
 
     // A struct in the middle is a step too, so a script can watch 1 member of it.

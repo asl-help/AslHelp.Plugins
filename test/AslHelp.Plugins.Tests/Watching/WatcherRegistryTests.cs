@@ -1,124 +1,158 @@
 using AslHelp.Engines;
-using AslHelp.Memory;
-using AslHelp.Memory.Watching;
 using AslHelp.Plugins.Members;
 using AslHelp.Plugins.Tests.Sample;
+using AslHelp.Plugins.Watching;
+using LiveSplit.ComponentUtil;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Dynamic;
+using System.Runtime.InteropServices;
+using ITickCounter = AslHelp.Memory.Watching.ITickCounter;
+using Watcher = AslHelp.Memory.Watching.Watcher;
 
 namespace AslHelp.Plugins.Tests.Watching;
 
 public sealed class WatcherRegistryTests
 {
-    // The created watcher reads again only after Update, so it got the tick counter of the plugin.
-    [Test]
-    public void Indexer_AWatcherSource_CreatesTheWatcherWithThePluginTicks()
-    {
-        var plugin = InitializedPlugin();
-        FakeWatcherSource<int> source = new(1);
+    private NativeBlocks _blocks = new();
+    private Process? _game;
+    private FakePlugin? _plugin;
 
-        plugin.Watchers["hp"] = source;
-        var watcher = source.Created[0];
-        _ = watcher.Current;
-        _ = watcher.Current;
-        int readsInTick = watcher.Reads;
-        plugin.Update();
-        _ = watcher.Current;
+    [SetUp]
+    public void SetUp()
+    {
+        _blocks = new();
+        _game = Process.GetCurrentProcess();
+        _plugin = new(new FakeScriptHost { Game = _game });
+        _plugin.Initialize();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        _plugin?.Shutdown();
+        _game?.Dispose();
+        _blocks.Dispose();
+    }
+
+    // A script assigns a chain through dynamic like any source, so the list adds a plugin watcher with the name.
+    [Test]
+    public void Indexer_AChain_RegistersANamedPluginWatcher()
+    {
+        dynamic plugin = _plugin!;
+        dynamic root = new MemberChain(SampleObject.CreateWorld().Path);
+
+        plugin.Watchers["health"] = root.Player.Health;
+        object watcher = plugin.Watchers["health"];
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(plugin.Watchers["hp"], Is.SameAs(watcher));
-            Assert.That(readsInTick, Is.EqualTo(1));
-            Assert.That(watcher.Reads, Is.EqualTo(2));
+            Assert.That(watcher, Is.TypeOf<PluginWatcher>());
+            Assert.That(((MemoryWatcher)watcher).Name, Is.EqualTo("health"));
+            Assert.That(_plugin!.Watchers, Has.Count.EqualTo(1));
         }
     }
 
-    // A watcher goes in as it is, so the script gets back the object it assigned.
+    // A LiveSplit watcher goes in as it is, so the script gets back the object it assigned with the name set.
     [Test]
-    public void Indexer_AWatcher_ReturnsTheSameWatcher()
+    public void Indexer_ALiveSplitWatcher_KeepsTheSameWatcherAndSetsItsName()
     {
-        var plugin = InitializedPlugin();
-        FakeWatcher<int> watcher = new(new ZeroTicks());
+        MemoryWatcher<int> watcher = new(_blocks.Allocate(BitConverter.GetBytes(5)));
 
-        plugin.Watchers["hp"] = watcher;
+        _plugin!.Watchers["lives"] = watcher;
 
-        Assert.That(plugin.Watchers["hp"], Is.SameAs(watcher));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_plugin.Watchers["lives"], Is.SameAs(watcher));
+            Assert.That(watcher.Name, Is.EqualTo("lives"));
+        }
     }
 
-    // The registry compares keys ordinally, like the members of current.
+    // A LiveSplit watcher that's also a source goes in as it is, so CreateWatcher doesn't run.
+    [Test]
+    public void Indexer_ALiveSplitWatcherThatIsAlsoASource_TakesTheWatcher()
+    {
+        SourceWatcher watcher = new();
+
+        _plugin!.Watchers["hp"] = watcher;
+
+        Assert.That(_plugin.Watchers["hp"], Is.SameAs(watcher));
+    }
+
+    // Helper.Update() updates a LiveSplit watcher of the list with the game of the script.
+    [Test]
+    public void Update_APlainLiveSplitWatcher_UpdatesWithHelperUpdate()
+    {
+        MemoryWatcher<int> watcher = new(_blocks.Allocate(BitConverter.GetBytes(5)));
+        _plugin!.Watchers["lives"] = watcher;
+
+        _plugin.Update();
+
+        Assert.That(watcher.Current, Is.EqualTo(5));
+    }
+
+    // The registry compares names ordinally like the members of current. Its message has the name.
     [Test]
     public void Indexer_AnUnknownName_ThrowsWithTheName()
     {
-        var plugin = InitializedPlugin();
-        plugin.Watchers["hp"] = new FakeWatcherSource<int>(1);
+        _plugin!.Watchers["hp"] = new FakeWatcherSource<int>(1);
 
-        Assert.That(() => plugin.Watchers["Hp"], Throws.TypeOf<KeyNotFoundException>().With.Message.Contains("Hp"));
+        Assert.That(() => _plugin.Watchers["Hp"], Throws.TypeOf<KeyNotFoundException>().With.Message.EqualTo(SR.FormatWatcherNotFound("Hp")));
     }
 
-    // The message has the type of the wrong value, so the script author sees what got assigned.
+    // The message has the type of the wrong value. A watcher of AslHelp.Memory isn't a LiveSplit watcher, so it fails too.
     [Test]
     public void Indexer_AValueThatIsntAWatcher_ThrowsWithTheType()
     {
-        var plugin = InitializedPlugin();
-
-        Assert.That(() => plugin.Watchers["hp"] = "hp", Throws.ArgumentException.With.Message.Contains("String"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(() => _plugin!.Watchers["hp"] = "hp", Throws.ArgumentException.With.Message.Contains("String"));
+            Assert.That(
+                () => _plugin!.Watchers["hp"] = new FakeWatcher<int>(new ZeroTicks()),
+                Throws.ArgumentException.With.Message.Contains("FakeWatcher"));
+        }
     }
 
-    // init {} can set a name again and MapTo writes the value of the newer watcher.
+    // init {} can set a name again, so the list keeps 1 watcher and MapTo writes the value of the newer one.
     [Test]
     public void Indexer_ANameSetTwice_ReplacesTheWatcher()
     {
-        var plugin = InitializedPlugin();
         Dictionary<string, object?> current = [];
 
-        plugin.Watchers["hp"] = new FakeWatcherSource<int>(1);
-        plugin.Watchers["hp"] = new FakeWatcherSource<int>(2);
-        plugin.Watchers.MapTo(current);
+        _plugin!.Watchers["hp"] = new FakeWatcherSource<int>(1);
+        _plugin.Watchers["hp"] = new FakeWatcherSource<int>(2);
+        _plugin.Update();
+        _plugin.Watchers.MapTo(current);
 
-        Assert.That(current, Is.EqualTo(new Dictionary<string, object?> { ["hp"] = 2 }));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_plugin.Watchers, Has.Count.EqualTo(1));
+            Assert.That(current, Is.EqualTo(new Dictionary<string, object?> { ["hp"] = 2 }));
+        }
     }
 
-    // 2 reads of Current and MapTo in the same tick read the watcher once.
+    // A source that throws leaves the old watcher, because the list creates the new one first.
     [Test]
-    public void Current_TwiceInOneTick_ReadsOnce()
+    public void Indexer_ASourceThatThrows_KeepsTheOldWatcher()
     {
-        var plugin = InitializedPlugin();
-        FakeWatcherSource<int> source = new(1);
-        plugin.Watchers["hp"] = source;
-        var watcher = source.Created[0];
+        _plugin!.Watchers["hp"] = new FakeWatcherSource<int>(1);
+        object watcher = _plugin.Watchers["hp"];
 
-        _ = watcher.Current;
-        _ = watcher.Current;
-        plugin.Watchers.MapTo(new Dictionary<string, object?>());
-
-        Assert.That(watcher.Reads, Is.EqualTo(1));
+        Assert.That(() => _plugin.Watchers["hp"] = new ThrowingSource(), Throws.InvalidOperationException);
+        Assert.That(_plugin.Watchers["hp"], Is.SameAs(watcher));
     }
 
-    // Update only moves the tick, so a watcher without a check that nothing uses never reads.
+    // A script reads the watcher through dynamic with the members of LiveSplit's MemoryWatcher.
     [Test]
-    public void Update_WithoutAUse_ReadsNothing()
+    public void Current_AfterUpdate_GivesCurrentOldAndChanged()
     {
-        var plugin = InitializedPlugin();
-        FakeWatcher<int> watcher = new(new ZeroTicks());
-        plugin.Watchers["hp"] = watcher;
-
-        plugin.Update();
-        plugin.Update();
-        plugin.Update();
-
-        Assert.That(watcher.Reads, Is.Zero);
-    }
-
-    // A script reads the watcher through dynamic, with the same members as LiveSplit's MemoryWatcher.
-    [Test]
-    public void Current_AfterUpdate_ReadsAgainAndKeepsOld()
-    {
-        dynamic plugin = InitializedPlugin();
+        dynamic plugin = _plugin!;
         FakeWatcherSource<int> source = new(1);
         plugin.Watchers["hp"] = source;
         dynamic watcher = plugin.Watchers["hp"];
+        plugin.Update();
         int first = watcher.Current;
 
         source.Created[0].Value = 2;
@@ -133,16 +167,92 @@ public sealed class WatcherRegistryTests
         }
     }
 
+    // MapTo only copies the values of the last update, so it doesn't read. A LiveSplit watcher gets its member too.
+    [Test]
+    public void MapTo_AfterUpdate_WritesEveryValueWithoutARead()
+    {
+        FakeWatcherSource<int> source = new(1);
+        _plugin!.Watchers["hp"] = source;
+        _plugin.Watchers["lives"] = new MemoryWatcher<int>(_blocks.Allocate(BitConverter.GetBytes(5)));
+        Dictionary<string, object?> current = [];
+
+        _plugin.Update();
+        _plugin.Watchers.MapTo(current);
+        _plugin.Watchers.MapTo(current);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(current, Is.EqualTo(new Dictionary<string, object?> { ["hp"] = 1, ["lives"] = 5 }));
+            Assert.That(source.Created[0].Reads, Is.EqualTo(1));
+        }
+    }
+
+    // MapTo writes under the registered name, so a script that renames the watcher later doesn't move its member.
+    [Test]
+    public void MapTo_AWatcherRenamedAfterTheSet_WritesTheRegisteredName()
+    {
+        _plugin!.Watchers["hp"] = new FakeWatcherSource<int>(1);
+        ((MemoryWatcher)_plugin.Watchers["hp"]).Name = "health";
+        Dictionary<string, object?> current = [];
+
+        RunTick(current);
+
+        Assert.That(current, Is.EqualTo(new Dictionary<string, object?> { ["hp"] = 1 }));
+    }
+
+    // A replaced name keeps its place, so the registry enumerates in the order of the 1st set.
+    [Test]
+    public void GetEnumerator_AReplacedName_KeepsTheOrderOfTheFirstSet()
+    {
+        _plugin!.Watchers["hp"] = new FakeWatcherSource<int>(1);
+        _plugin.Watchers["mp"] = new FakeWatcherSource<int>(2);
+        _plugin.Watchers["sp"] = new FakeWatcherSource<int>(3);
+        _plugin.Watchers["hp"] = new FakeWatcherSource<int>(4);
+        List<string?> names = [];
+
+        foreach (var watcher in _plugin.Watchers)
+        {
+            names.Add(watcher.Name);
+        }
+
+        Assert.That(names, Is.EqualTo(["hp", "mp", "sp"]));
+    }
+
+    // ResetAll resets plugin and LiveSplit watchers alike, so the next update fills them without a change.
+    [Test]
+    public void ResetAll_AfterAChange_TheNextUpdateIsNotAChange()
+    {
+        var block = _blocks.Allocate(BitConverter.GetBytes(5));
+        FakeWatcherSource<int> source = new(1);
+        _plugin!.Watchers["hp"] = source;
+        _plugin.Watchers["lives"] = new MemoryWatcher<int>(block);
+        var hp = (MemoryWatcher)_plugin.Watchers["hp"];
+        var lives = (MemoryWatcher)_plugin.Watchers["lives"];
+        _plugin.Update();
+
+        source.Created[0].Value = 2;
+        Marshal.WriteInt32(block, 6);
+        _plugin.Watchers.ResetAll();
+        _plugin.Update();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((hp.Changed, lives.Changed), Is.EqualTo((false, false)));
+            Assert.That((hp.Current, lives.Current), Is.EqualTo((2, 6)));
+        }
+    }
+
     // current is an ExpandoObject in LiveSplit. A null value still gets its member.
     [Test]
     public void MapTo_AnExpandoObject_WritesEveryValueUnderItsName()
     {
-        dynamic plugin = InitializedPlugin();
+        dynamic plugin = _plugin!;
         dynamic current = new ExpandoObject();
         plugin.Watchers["hp"] = new FakeWatcherSource<int>(100);
         plugin.Watchers["level"] = new FakeWatcherSource<string>("Hub");
         plugin.Watchers["boss"] = new FakeWatcherSource<string>(null);
 
+        plugin.Update();
         plugin.Watchers.MapTo(current);
 
         Assert.That(
@@ -154,19 +264,16 @@ public sealed class WatcherRegistryTests
     [Test]
     public void MapTo_AnUnchangedValue_KeepsTheSameBox()
     {
-        var plugin = InitializedPlugin();
         FakeWatcherSource<int> source = new(1000);
-        plugin.Watchers["hp"] = source;
+        _plugin!.Watchers["hp"] = source;
         Dictionary<string, object?> current = [];
 
-        plugin.Watchers.MapTo(current);
+        RunTick(current);
         var first = current["hp"];
-        plugin.Update();
-        plugin.Watchers.MapTo(current);
+        RunTick(current);
         var second = current["hp"];
         source.Created[0].Value = 1001;
-        plugin.Update();
-        plugin.Watchers.MapTo(current);
+        RunTick(current);
 
         using (Assert.EnterMultipleScope())
         {
@@ -175,46 +282,26 @@ public sealed class WatcherRegistryTests
         }
     }
 
-    // A watcher with FailAction.Throw throws its own exception out of MapTo.
+    // LiveSplit's UpdateAll stops at the watcher that throws, so the watchers before it get the new value and the watchers after it
+    // keep the old value.
     [Test]
-    public void MapTo_AWatcherThatThrows_ThrowsItsException()
+    public void Update_AWatcherThatThrowsInTheMiddle_UpdatesOnlyTheWatchersBeforeIt()
     {
-        var plugin = InitializedPlugin();
-        FakeWatcherSource<int> source = new(1);
-        plugin.Watchers["hp"] = source;
-        var watcher = source.Created[0];
-        watcher.FailAction = FailAction.Throw;
-        watcher.ReadError = new FakeError("The pointer is 0.");
-
-        Assert.That(
-            () => plugin.Watchers.MapTo(new Dictionary<string, object?>()),
-            Throws.InvalidOperationException.With.Message.Contains("The pointer is 0."));
-    }
-
-    // MapTo stops at the watcher that throws, so the watchers before it get the new value and the watchers after it keep the old
-    // value.
-    [Test]
-    public void MapTo_AWatcherThatThrowsInTheMiddle_WritesOnlyTheWatchersBeforeIt()
-    {
-        var plugin = InitializedPlugin();
         FakeWatcherSource<int> first = new(1);
-        FakeWatcherSource<int> middle = new(2);
+        _plugin!.Watchers["first"] = first;
+        _plugin.Watchers["middle"] = new ThrowOnSecondReadSource();
         FakeWatcherSource<int> last = new(3);
-        plugin.Watchers["first"] = first;
-        plugin.Watchers["middle"] = middle;
-        plugin.Watchers["last"] = last;
+        _plugin.Watchers["last"] = last;
         Dictionary<string, object?> current = [];
-        plugin.Watchers.MapTo(current);
+        RunTick(current);
 
         first.Created[0].Value = 10;
-        middle.Created[0].FailAction = FailAction.Throw;
-        middle.Created[0].ReadError = new FakeError("The pointer is 0.");
         last.Created[0].Value = 30;
-        plugin.Update();
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(() => plugin.Watchers.MapTo(current), Throws.InvalidOperationException);
+            Assert.That(_plugin.Update, Throws.InvalidOperationException);
+            _plugin.Watchers.MapTo(current);
             Assert.That(current, Is.EqualTo(new Dictionary<string, object?> { ["first"] = 10, ["middle"] = 2, ["last"] = 3 }));
         }
     }
@@ -223,14 +310,12 @@ public sealed class WatcherRegistryTests
     [Test]
     public void MapTo_ANaNThatStays_KeepsTheSameBox()
     {
-        var plugin = InitializedPlugin();
-        plugin.Watchers["speed"] = new FakeWatcherSource<double>(double.NaN);
+        _plugin!.Watchers["speed"] = new FakeWatcherSource<double>(double.NaN);
         Dictionary<string, object?> current = [];
 
-        plugin.Watchers.MapTo(current);
+        RunTick(current);
         var first = current["speed"];
-        plugin.Update();
-        plugin.Watchers.MapTo(current);
+        RunTick(current);
 
         Assert.That(current["speed"], Is.SameAs(first));
     }
@@ -239,74 +324,46 @@ public sealed class WatcherRegistryTests
     [Test]
     public void MapTo_ANullableThatGoesNullValueNull_WritesEachValue()
     {
-        var plugin = InitializedPlugin();
         FakeWatcherSource<int?> source = new(null);
-        plugin.Watchers["level"] = source;
+        _plugin!.Watchers["level"] = source;
         Dictionary<string, object?> current = [];
         List<object?> written = [];
 
         foreach (int? value in new int?[] { null, 5, null })
         {
             source.Created[0].Value = value;
-            plugin.Update();
-            plugin.Watchers.MapTo(current);
+            RunTick(current);
             written.Add(current["level"]);
         }
 
         Assert.That(written, Is.EqualTo(new object?[] { null, 5, null }));
     }
 
-    // MapTo finds Watcher<int> through a generic base with a different type argument.
+    // The value of a Watcher<int> under a generic base with another type argument reaches MapTo.
     [Test]
     public void MapTo_AWatcherUnderAnotherGenericBase_WritesItsValue()
     {
-        var plugin = InitializedPlugin();
         Dictionary<string, object?> current = [];
 
-        plugin.Watchers["count"] = new TaggedWatcher(new ZeroTicks());
-        plugin.Watchers.MapTo(current);
+        _plugin!.Watchers["count"] = new TaggedSource();
+        RunTick(current);
 
         Assert.That(current["count"], Is.EqualTo(7));
     }
 
-    // A watcher that's also a source goes in as it is, so CreateWatcher doesn't run.
-    [Test]
-    public void Indexer_AWatcherThatIsAlsoASource_TakesTheWatcher()
-    {
-        var plugin = InitializedPlugin();
-        SourceWatcher watcher = new(new ZeroTicks());
-
-        plugin.Watchers["hp"] = watcher;
-
-        Assert.That(plugin.Watchers["hp"], Is.SameAs(watcher));
-    }
-
-    // A source that throws leaves the old watcher, because the registry creates the new one first.
-    [Test]
-    public void Indexer_ASourceThatThrows_KeepsTheOldWatcher()
-    {
-        var plugin = InitializedPlugin();
-        FakeWatcherSource<int> source = new(1);
-        plugin.Watchers["hp"] = source;
-
-        Assert.That(() => plugin.Watchers["hp"] = new ThrowingSource(), Throws.InvalidOperationException);
-        Assert.That(plugin.Watchers["hp"], Is.SameAs(source.Created[0]));
-    }
-
-    // 10000 watchers with non-ASCII keys each reach their own member of current.
+    // 10000 watchers with names outside ASCII each reach their own member of current.
     [Test]
     public void MapTo_ManyWatchersWithUnicodeNames_WritesEveryValue()
     {
         const int Count = 10_000;
 
-        var plugin = InitializedPlugin();
         Dictionary<string, object?> current = [];
         for (int i = 0; i < Count; i++)
         {
-            plugin.Watchers[$"hp-ü-日本-{i}"] = new FakeWatcherSource<int>(i);
+            _plugin!.Watchers[$"hp-ü-日本-{i}"] = new FakeWatcherSource<int>(i);
         }
 
-        plugin.Watchers.MapTo(current);
+        RunTick(current);
 
         using (Assert.EnterMultipleScope())
         {
@@ -315,58 +372,38 @@ public sealed class WatcherRegistryTests
         }
     }
 
-    // A script assigns a chain through dynamic like any source, so the registry creates its watcher with the plugin ticks.
-    [Test]
-    public void Indexer_AChain_RegistersItsWatcher()
-    {
-        dynamic plugin = InitializedPlugin();
-        dynamic root = new MemberChain(SampleObject.CreateWorld().Path);
-        Dictionary<string, object?> current = [];
-
-        plugin.Watchers["health"] = root.Player.Health;
-        plugin.Watchers.MapTo(current);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(plugin.Watchers["health"], Is.InstanceOf<Watcher<object?>>());
-            Assert.That(current["health"], Is.EqualTo(100));
-        }
-    }
-
     // current is an ExpandoObject in LiveSplit, so current.pos.X reads a member of the struct.
     [Test]
     public void MapTo_AChainOfAStruct_WritesMembersByName()
     {
-        dynamic plugin = InitializedPlugin();
+        dynamic plugin = _plugin!;
         dynamic root = new MemberChain(SampleObject.CreateWorld().Path);
         dynamic current = new ExpandoObject();
 
         plugin.Watchers["pos"] = root.Player.Position;
+        plugin.Update();
         plugin.Watchers.MapTo(current);
 
         Assert.That((float)current.pos.X, Is.EqualTo(1f));
     }
 
-    // A path is a watcher source on its own, so its struct value converts in MapTo like the value of a chain.
+    // A path is a watcher source on its own, so its struct value converts like the value of a chain.
     [Test]
     public void MapTo_APathOfAStructWithoutAChain_WritesMembersByName()
     {
-        var plugin = InitializedPlugin();
         var path = SampleObject.CreateWorld().Path.Member("Player").Unwrap().Member("Position").Unwrap();
         dynamic current = new ExpandoObject();
 
-        plugin.Watchers["pos"] = path;
-        plugin.Watchers.MapTo(current);
+        _plugin!.Watchers["pos"] = path;
+        RunTick(current);
 
         Assert.That((float)current.pos.X, Is.EqualTo(1f));
     }
 
-    private static FakePlugin InitializedPlugin()
+    private void RunTick(IDictionary<string, object?> current)
     {
-        FakePlugin plugin = new(new FakeScriptHost());
-        plugin.Initialize();
-
-        return plugin;
+        _plugin!.Update();
+        _plugin.Watchers.MapTo(current);
     }
 }
 
@@ -375,27 +412,11 @@ file sealed class ZeroTicks : ITickCounter
     public long Value => 0;
 }
 
-file abstract class TaggedWatcherBase<TTag>(ITickCounter ticks) : Watcher<int>(ticks, new BufferMemory(Address.Zero, [], MemoryLayout.X64));
-
-file sealed class TaggedWatcher(ITickCounter ticks) : TaggedWatcherBase<string>(ticks)
-{
-    protected override Result<int> Read(IMemoryReader reader)
-    {
-        return 7;
-    }
-}
-
-file sealed class SourceWatcher(ITickCounter ticks)
-    : Watcher<int>(ticks, new BufferMemory(Address.Zero, [], MemoryLayout.X64)), IWatcherSource
+file sealed class SourceWatcher() : MemoryWatcher<int>(IntPtr.Zero), IWatcherSource
 {
     public Watcher CreateWatcher(ITickCounter ticks)
     {
         throw new InvalidOperationException("CreateWatcher ran.");
-    }
-
-    protected override Result<int> Read(IMemoryReader reader)
-    {
-        return 1;
     }
 }
 
@@ -404,5 +425,49 @@ file sealed class ThrowingSource : IWatcherSource
     public Watcher CreateWatcher(ITickCounter ticks)
     {
         throw new InvalidOperationException("The member isn't there.");
+    }
+}
+
+// Read 2 on the 1st read and throw on every read after it.
+file sealed class ThrowOnSecondReadSource : IWatcherSource
+{
+    public Watcher CreateWatcher(ITickCounter ticks)
+    {
+        return new ThrowOnSecondReadWatcher(ticks);
+    }
+}
+
+file sealed class ThrowOnSecondReadWatcher(ITickCounter ticks) : Memory.Watching.Watcher<int>(ticks)
+{
+    private bool _read;
+
+    protected override Result<int> Read()
+    {
+        if (_read)
+        {
+            throw new InvalidOperationException("The pipe is closed.");
+        }
+
+        _read = true;
+
+        return 2;
+    }
+}
+
+file sealed class TaggedSource : IWatcherSource
+{
+    public Watcher CreateWatcher(ITickCounter ticks)
+    {
+        return new TaggedWatcher(ticks);
+    }
+}
+
+file abstract class TaggedWatcherBase<TTag>(ITickCounter ticks) : Memory.Watching.Watcher<int>(ticks);
+
+file sealed class TaggedWatcher(ITickCounter ticks) : TaggedWatcherBase<string>(ticks)
+{
+    protected override Result<int> Read()
+    {
+        return 7;
     }
 }

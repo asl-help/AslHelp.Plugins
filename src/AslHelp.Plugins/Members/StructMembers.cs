@@ -1,6 +1,7 @@
 using AslHelp.Engines;
 using AslHelp.Plugins.Errors;
 using System;
+using System.Collections.Generic;
 
 namespace AslHelp.Plugins.Members;
 
@@ -8,7 +9,7 @@ namespace AslHelp.Plugins.Members;
 ///     Provides the members of a struct value to a script by name, like <c>current.pos.X</c>.
 /// </summary>
 /// <remarks>
-///     A member that's a struct or an object address converts like the value of a chain.
+///     A member that's a struct or an object address converts like the value of a chain. A name matches ignoring case, but the exact name wins.
 ///     The instance doesn't change, so <c>old.pos.X</c> keeps the value of the tick before.
 ///     2 instances are equal when their struct values are, so a watcher only reports a change when a member changes.
 /// </remarks>
@@ -71,14 +72,26 @@ public sealed class StructMembers : DynamicMembers, IEquatable<StructMembers>
     {
         var names = _value.Names;
 
+        // Look for the exact name first, so a member that only differs by case from another one still reads.
+        int index = IndexOf(names, name, StringComparison.Ordinal);
+        if (index < 0)
+        {
+            index = IndexOf(names, name, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return index >= 0 ? Result.Ok(_members[index]) : MemberError.NotFound(_value.TypeName, name, string.Join(", ", names));
+    }
+
+    private static int IndexOf(IReadOnlyList<string> names, string name, StringComparison comparison)
+    {
         for (int i = 0; i < names.Count; i++)
         {
-            if (names[i] == name)
+            if (string.Equals(names[i], name, comparison))
             {
-                return Result.Ok(_members[i]);
+                return i;
             }
         }
 
-        return MemberError.NotFound(_value.TypeName, name, string.Join(", ", names));
+        return -1;
     }
 }

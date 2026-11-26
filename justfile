@@ -12,9 +12,9 @@ build:
 test:
     dotnet test -m:1
 
-# Format every file in place.
+# Format every file in place, except lib, because the LiveSplit submodule keeps its own format.
 format:
-    dotnet format --severity info
+    dotnet format --severity info --exclude lib
 
 # Check the encoding and the line endings of every tracked file, as CI does.
 encoding:
@@ -22,6 +22,6 @@ encoding:
 
 # Run the encoding check, the format check, the build and the tests, the same as CI.
 check: encoding
-    dotnet format --severity info --verify-no-changes
+    dotnet format --severity info --verify-no-changes --exclude lib
     dotnet build --no-incremental
     dotnet test --no-build -m:1

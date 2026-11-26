@@ -1,7 +1,10 @@
 using AslHelp.Memory;
 using AslHelp.Memory.Remote;
+using AslHelp.Plugins.Errors;
+using LiveSplit.ComponentUtil;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace AslHelp.Plugins;
 
@@ -9,13 +12,14 @@ namespace AslHelp.Plugins;
 ///     Provides reads, modules and signature scans of the game process.
 /// </summary>
 /// <remarks>
-///     A read starts at an offset in the main module, at an offset in a module or at an address. Each offset after the start
-///     reads a pointer at the location and adds the offset.
+///     A read takes an address or a LiveSplit <see cref="DeepPointer"/>, like <c>new DeepPointer("game.dll", 0x1234, 0x10)</c>.
 ///     The memory belongs to 1 game process, so a script gets it again from <see cref="PluginBase.Memory"/> in <c>init {}</c>.
 /// </remarks>
 public sealed partial class PluginMemory
 {
     private readonly Dictionary<string, PluginModule> _modules = [with(StringComparer.OrdinalIgnoreCase)];
+
+    private readonly Process _process;
 
     private bool _closed;
 
@@ -23,9 +27,11 @@ public sealed partial class PluginMemory
     ///     Initializes a new instance of the <see cref="PluginMemory"/> class.
     /// </summary>
     /// <param name="remote">The opened memory of the game process, which <see cref="Close"/> disposes.</param>
-    internal PluginMemory(RemoteProcessMemory remote)
+    /// <param name="process">The game process, which a <see cref="DeepPointer"/> resolves in.</param>
+    internal PluginMemory(RemoteProcessMemory remote, Process process)
     {
         Remote = remote;
+        _process = process;
     }
 
     /// <summary>
@@ -65,399 +71,172 @@ public sealed partial class PluginMemory
     }
 
     /// <summary>
-    ///     Reads a value at a pointer path that starts at an offset in the main module.
+    ///     Reads a value at the end of a pointer path.
     /// </summary>
     /// <typeparam name="T">The type of the value, like <see langword="int"/> or <see langword="float"/>.</typeparam>
-    /// <param name="baseOffset">The offset from the start of the main module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
+    /// <param name="deepPointer">The pointer path.</param>
     /// <returns>
     ///     The value.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
+    ///     <paramref name="deepPointer"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     A read failed.
+    ///     The pointer path doesn't resolve or the read failed.
     /// </exception>
-    public T Read<T>(long baseOffset, params long[] offsets)
+    public T Read<T>(DeepPointer deepPointer)
         where T : unmanaged
     {
-        return Read<T>(Start(baseOffset), offsets);
+        return Unwrap(Remote.Read<T>(Start(deepPointer)));
     }
 
     /// <summary>
-    ///     Reads a value at a pointer path that starts at an offset in a module.
+    ///     Reads a value at an address.
     /// </summary>
     /// <typeparam name="T">The type of the value, like <see langword="int"/> or <see langword="float"/>.</typeparam>
-    /// <param name="module">The file name of the module, like <c>game.dll</c>.</param>
-    /// <param name="baseOffset">The offset from the start of the module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
+    /// <param name="address">The address.</param>
     /// <returns>
     ///     The value.
     /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     The module isn't loaded or a read failed.
+    ///     The read failed.
     /// </exception>
-    public T Read<T>(string module, long baseOffset, params long[] offsets)
+    public T Read<T>(IntPtr address)
         where T : unmanaged
     {
-        return Read<T>(Start(module, baseOffset), offsets);
+        return Unwrap(Remote.Read<T>((Address)address));
     }
 
     /// <summary>
-    ///     Reads a value at a pointer path that starts at an address.
-    /// </summary>
-    /// <typeparam name="T">The type of the value, like <see langword="int"/> or <see langword="float"/>.</typeparam>
-    /// <param name="address">The address the path starts at.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
-    /// <returns>
-    ///     The value.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     A read failed.
-    /// </exception>
-    public T Read<T>(IntPtr address, params long[] offsets)
-        where T : unmanaged
-    {
-        return Read<T>(ToAddress(address), offsets);
-    }
-
-    /// <summary>
-    ///     Reads consecutive values at a pointer path that starts at an offset in the main module.
+    ///     Reads consecutive values at the end of a pointer path.
     /// </summary>
     /// <typeparam name="T">The type of a value, like <see langword="int"/> or <see langword="float"/>.</typeparam>
+    /// <param name="deepPointer">The pointer path.</param>
     /// <param name="length">The number of values.</param>
-    /// <param name="baseOffset">The offset from the start of the main module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
     /// <returns>
     ///     The values.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
+    ///     <paramref name="deepPointer"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     <paramref name="length"/> is negative.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     A read failed.
+    ///     The pointer path doesn't resolve or the read failed.
     /// </exception>
-    public T[] ReadArray<T>(int length, long baseOffset, params long[] offsets)
+    public T[] ReadArray<T>(DeepPointer deepPointer, int length)
         where T : unmanaged
     {
-        return ReadArray<T>(length, Start(baseOffset), offsets);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+
+        return Unwrap(Remote.ReadArray<T>(Start(deepPointer), length));
     }
 
     /// <summary>
-    ///     Reads consecutive values at a pointer path that starts at an offset in a module.
+    ///     Reads consecutive values at an address.
     /// </summary>
     /// <typeparam name="T">The type of a value, like <see langword="int"/> or <see langword="float"/>.</typeparam>
+    /// <param name="address">The address.</param>
     /// <param name="length">The number of values.</param>
-    /// <param name="module">The file name of the module, like <c>game.dll</c>.</param>
-    /// <param name="baseOffset">The offset from the start of the module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
     /// <returns>
     ///     The values.
     /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     <paramref name="length"/> is negative.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     The module isn't loaded or a read failed.
+    ///     The read failed.
     /// </exception>
-    public T[] ReadArray<T>(int length, string module, long baseOffset, params long[] offsets)
+    public T[] ReadArray<T>(IntPtr address, int length)
         where T : unmanaged
     {
-        return ReadArray<T>(length, Start(module, baseOffset), offsets);
+        return Unwrap(Remote.ReadArray<T>((Address)address, length));
     }
 
     /// <summary>
-    ///     Reads consecutive values at a pointer path that starts at an address.
+    ///     Reads a pointer at the end of a pointer path.
     /// </summary>
-    /// <typeparam name="T">The type of a value, like <see langword="int"/> or <see langword="float"/>.</typeparam>
-    /// <param name="length">The number of values.</param>
-    /// <param name="address">The address the path starts at.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
-    /// <returns>
-    ///     The values.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="length"/> is negative.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     A read failed.
-    /// </exception>
-    public T[] ReadArray<T>(int length, IntPtr address, params long[] offsets)
-        where T : unmanaged
-    {
-        return ReadArray<T>(length, ToAddress(address), offsets);
-    }
-
-    /// <summary>
-    ///     Reads a pointer at the end of a pointer path that starts at an offset in the main module.
-    /// </summary>
-    /// <param name="baseOffset">The offset from the start of the main module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
+    /// <param name="deepPointer">The pointer path.</param>
     /// <returns>
     ///     The pointer.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
+    ///     <paramref name="deepPointer"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     A read failed.
+    ///     The pointer path doesn't resolve or the read failed.
     /// </exception>
-    public IntPtr ReadPointer(long baseOffset, params long[] offsets)
+    public IntPtr ReadPointer(DeepPointer deepPointer)
     {
-        return ReadPointer(Start(baseOffset), offsets);
+        return (IntPtr)Unwrap(Remote.ReadPointer(Start(deepPointer)));
     }
 
     /// <summary>
-    ///     Reads a pointer at the end of a pointer path that starts at an offset in a module.
+    ///     Reads a pointer at an address.
     /// </summary>
-    /// <param name="module">The file name of the module, like <c>game.dll</c>.</param>
-    /// <param name="baseOffset">The offset from the start of the module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
+    /// <param name="address">The address.</param>
     /// <returns>
     ///     The pointer.
     /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     The module isn't loaded or a read failed.
+    ///     The read failed.
     /// </exception>
-    public IntPtr ReadPointer(string module, long baseOffset, params long[] offsets)
+    public IntPtr ReadPointer(IntPtr address)
     {
-        return ReadPointer(Start(module, baseOffset), offsets);
+        return (IntPtr)Unwrap(Remote.ReadPointer((Address)address));
     }
 
     /// <summary>
-    ///     Reads a pointer at the end of a pointer path that starts at an address.
+    ///     Reads a string at the end of a pointer path.
     /// </summary>
-    /// <param name="address">The address the path starts at.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
-    /// <returns>
-    ///     The pointer.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     A read failed.
-    /// </exception>
-    public IntPtr ReadPointer(IntPtr address, params long[] offsets)
-    {
-        return ReadPointer(ToAddress(address), offsets);
-    }
-
-    /// <summary>
-    ///     Follows a pointer path that starts at an offset in the main module.
-    /// </summary>
-    /// <param name="baseOffset">The offset from the start of the main module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
-    /// <returns>
-    ///     The address at the end of the path, without a read there.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     A read failed.
-    /// </exception>
-    public IntPtr Deref(long baseOffset, params long[] offsets)
-    {
-        return Deref(Start(baseOffset), offsets);
-    }
-
-    /// <summary>
-    ///     Follows a pointer path that starts at an offset in a module.
-    /// </summary>
-    /// <param name="module">The file name of the module, like <c>game.dll</c>.</param>
-    /// <param name="baseOffset">The offset from the start of the module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
-    /// <returns>
-    ///     The address at the end of the path, without a read there.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     The module isn't loaded or a read failed.
-    /// </exception>
-    public IntPtr Deref(string module, long baseOffset, params long[] offsets)
-    {
-        return Deref(Start(module, baseOffset), offsets);
-    }
-
-    /// <summary>
-    ///     Follows a pointer path that starts at an address.
-    /// </summary>
-    /// <param name="address">The address the path starts at.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
-    /// <returns>
-    ///     The address at the end of the path, without a read there.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     A read failed.
-    /// </exception>
-    public IntPtr Deref(IntPtr address, params long[] offsets)
-    {
-        return Deref(ToAddress(address), offsets);
-    }
-
-    /// <summary>
-    ///     Reads a UTF-8 string at a pointer path that starts at an offset in the main module.
-    /// </summary>
-    /// <param name="length">The number of bytes to read. The string ends at the 1st 0 byte in them.</param>
-    /// <param name="baseOffset">The offset from the start of the main module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
+    /// <param name="deepPointer">The pointer path.</param>
+    /// <param name="type">The encoding of the string.</param>
+    /// <param name="length">
+    ///     The number of units of the encoding to read, bytes for ASCII and UTF8 and chars for UTF16. AutoDetect counts in the unit of
+    ///     the encoding it picks. The string ends at the 1st 0 in them.
+    /// </param>
     /// <returns>
     ///     The string.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
+    ///     <paramref name="deepPointer"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="length"/> is negative.
+    ///     <paramref name="type"/> isn't a value of <see cref="ReadStringType"/> or <paramref name="length"/> is negative.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     A read failed.
+    ///     The pointer path doesn't resolve or the read failed.
     /// </exception>
-    public string ReadString(int length, long baseOffset, params long[] offsets)
+    public string ReadString(DeepPointer deepPointer, ReadStringType type, int length)
     {
-        return ReadString(length, StringType.Utf8, Start(baseOffset), offsets);
+        var stringType = ToStringType(type);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+
+        return Unwrap(Remote.ReadString(Start(deepPointer), length, stringType));
     }
 
     /// <summary>
-    ///     Reads a UTF-8 string at a pointer path that starts at an offset in a module.
+    ///     Reads a string at an address.
     /// </summary>
-    /// <param name="length">The number of bytes to read. The string ends at the 1st 0 byte in them.</param>
-    /// <param name="module">The file name of the module, like <c>game.dll</c>.</param>
-    /// <param name="baseOffset">The offset from the start of the module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
+    /// <param name="address">The address.</param>
+    /// <param name="type">The encoding of the string.</param>
+    /// <param name="length">
+    ///     The number of units of the encoding to read, bytes for ASCII and UTF8 and chars for UTF16. AutoDetect counts in the unit of
+    ///     the encoding it picks. The string ends at the 1st 0 in them.
+    /// </param>
     /// <returns>
     ///     The string.
     /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="length"/> is negative.
+    ///     <paramref name="type"/> isn't a value of <see cref="ReadStringType"/> or <paramref name="length"/> is negative.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     The module isn't loaded or a read failed.
+    ///     The read failed.
     /// </exception>
-    public string ReadString(int length, string module, long baseOffset, params long[] offsets)
+    public string ReadString(IntPtr address, ReadStringType type, int length)
     {
-        return ReadString(length, StringType.Utf8, Start(module, baseOffset), offsets);
-    }
-
-    /// <summary>
-    ///     Reads a UTF-8 string at a pointer path that starts at an address.
-    /// </summary>
-    /// <param name="length">The number of bytes to read. The string ends at the 1st 0 byte in them.</param>
-    /// <param name="address">The address the path starts at.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
-    /// <returns>
-    ///     The string.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="length"/> is negative.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     A read failed.
-    /// </exception>
-    public string ReadString(int length, IntPtr address, params long[] offsets)
-    {
-        return ReadString(length, StringType.Utf8, ToAddress(address), offsets);
-    }
-
-    /// <summary>
-    ///     Reads a UTF-16 string at a pointer path that starts at an offset in the main module.
-    /// </summary>
-    /// <param name="length">The number of chars to read. The string ends at the 1st 0 char in them.</param>
-    /// <param name="baseOffset">The offset from the start of the main module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
-    /// <returns>
-    ///     The string.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="length"/> is negative.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     A read failed.
-    /// </exception>
-    public string ReadStringUtf16(int length, long baseOffset, params long[] offsets)
-    {
-        return ReadString(length, StringType.Utf16, Start(baseOffset), offsets);
-    }
-
-    /// <summary>
-    ///     Reads a UTF-16 string at a pointer path that starts at an offset in a module.
-    /// </summary>
-    /// <param name="length">The number of chars to read. The string ends at the 1st 0 char in them.</param>
-    /// <param name="module">The file name of the module, like <c>game.dll</c>.</param>
-    /// <param name="baseOffset">The offset from the start of the module.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
-    /// <returns>
-    ///     The string.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="length"/> is negative.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     The module isn't loaded or a read failed.
-    /// </exception>
-    public string ReadStringUtf16(int length, string module, long baseOffset, params long[] offsets)
-    {
-        return ReadString(length, StringType.Utf16, Start(module, baseOffset), offsets);
-    }
-
-    /// <summary>
-    ///     Reads a UTF-16 string at a pointer path that starts at an address.
-    /// </summary>
-    /// <param name="length">The number of chars to read. The string ends at the 1st 0 char in them.</param>
-    /// <param name="address">The address the path starts at.</param>
-    /// <param name="offsets">The offsets of the pointer path.</param>
-    /// <returns>
-    ///     The string.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="offsets"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="length"/> is negative.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     A read failed.
-    /// </exception>
-    public string ReadStringUtf16(int length, IntPtr address, params long[] offsets)
-    {
-        return ReadString(length, StringType.Utf16, ToAddress(address), offsets);
+        return Unwrap(Remote.ReadString((Address)address, length, ToStringType(type)));
     }
 
     /// <summary>
@@ -502,64 +281,42 @@ public sealed partial class PluginMemory
     }
 
     /// <summary>
-    ///     Gets the start of a pointer path at an offset in the main module.
+    ///     Resolves a pointer path in the game process through <c>DerefOffsets</c> of LiveSplit.
     /// </summary>
-    /// <param name="baseOffset">The offset from the start of the main module.</param>
+    /// <param name="deepPointer">The pointer path.</param>
     /// <returns>
-    ///     The address.
-    /// </returns>
-    /// <exception cref="InvalidOperationException">
-    ///     Windows didn't list the modules of the game process.
-    /// </exception>
-    internal Address Start(long baseOffset)
-    {
-        return MainModule.Range.Start + baseOffset;
-    }
-
-    /// <summary>
-    ///     Gets the start of a pointer path at an offset in a module.
-    /// </summary>
-    /// <param name="module">The file name of the module.</param>
-    /// <param name="baseOffset">The offset from the start of the module.</param>
-    /// <returns>
-    ///     The address.
+    ///     The address at the end of the path or a failure when a pointer on the way is null or the module isn't loaded.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="module"/> is <see langword="null"/>.
+    ///     <paramref name="deepPointer"/> is <see langword="null"/>.
     /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     The module isn't loaded or Windows didn't list the modules of the game process.
-    /// </exception>
-    internal Address Start(string module, long baseOffset)
+    internal Result<Address> Resolve(DeepPointer deepPointer)
     {
-        return GetModule(module).Range.Start + baseOffset;
+        ArgumentNullException.ThrowIfNull(deepPointer);
+
+        return deepPointer.DerefOffsets(_process, out var address) ? (Address)address : PointerError.Unresolved();
     }
 
     /// <summary>
-    ///     Converts an address of a script to an address of the memory.
+    ///     Converts a string type of LiveSplit to the string type of the memory.
     /// </summary>
-    /// <param name="address">The address.</param>
+    /// <param name="type">The string type a script passes.</param>
     /// <returns>
-    ///     The address as an unsigned number, so an address above 2 GB in a 32-bit process stays positive.
+    ///     The string type.
     /// </returns>
-    internal static Address ToAddress(IntPtr address)
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     <paramref name="type"/> isn't a value of <see cref="ReadStringType"/>.
+    /// </exception>
+    internal static StringType ToStringType(ReadStringType type)
     {
-        return new(unchecked((nuint)(nint)address));
-    }
-
-    /// <summary>
-    ///     Converts an address of the memory to an address of a script.
-    /// </summary>
-    /// <remarks>
-    ///     An engine plugin gives an address to a script as an <see cref="IntPtr"/>, like the address of a class.
-    /// </remarks>
-    /// <param name="address">The address.</param>
-    /// <returns>
-    ///     The address.
-    /// </returns>
-    public static IntPtr ToIntPtr(Address address)
-    {
-        return unchecked((nint)address.Value);
+        return type switch
+        {
+            ReadStringType.AutoDetect => StringType.AutoDetect,
+            ReadStringType.ASCII => StringType.Ascii,
+            ReadStringType.UTF8 => StringType.Utf8,
+            ReadStringType.UTF16 => StringType.Utf16,
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, SR.FormatStringTypeInvalid(type)),
+        };
     }
 
     private static T Unwrap<T>(Result<T> result)
@@ -567,35 +324,13 @@ public sealed partial class PluginMemory
         return result.TryUnwrap(out var value, out var error) ? value : throw new InvalidOperationException(error.Message);
     }
 
-    private T Read<T>(Address start, long[] offsets)
-        where T : unmanaged
-    {
-        return Unwrap(Remote.Read<T>(Unwrap(Remote.Deref(start, offsets))));
-    }
-
-    private T[] ReadArray<T>(int length, Address start, long[] offsets)
-        where T : unmanaged
-    {
-        return Unwrap(Remote.ReadArray<T>(Unwrap(Remote.Deref(start, offsets)), length));
-    }
-
-    private IntPtr ReadPointer(Address start, long[] offsets)
-    {
-        return ToIntPtr(Unwrap(Remote.ReadPointer(Unwrap(Remote.Deref(start, offsets)))));
-    }
-
-    private IntPtr Deref(Address start, long[] offsets)
-    {
-        return ToIntPtr(Unwrap(Remote.Deref(start, offsets)));
-    }
-
-    private string ReadString(int length, StringType type, Address start, long[] offsets)
-    {
-        return Unwrap(Remote.ReadString(Unwrap(Remote.Deref(start, offsets)), length, type));
-    }
-
     private IReadOnlyList<MemoryModule> ListModules()
     {
         return Unwrap(Remote.GetModules());
+    }
+
+    private Address Start(DeepPointer deepPointer)
+    {
+        return Unwrap(Resolve(deepPointer));
     }
 }

@@ -34,8 +34,9 @@ public sealed class LiveSplitTests
     // The target process gets a name of its own, because LiveSplit finds the game by its process name.
     private const string TargetName = "PluginsTarget";
 
-    // The 3rd script writes this line through vars.Log on its 1st update.
-    private const string TargetLine = "target: version 1.0, hp 1234, scan " + TargetMarker;
+    // The 3rd script writes this line through vars.Log once the string watcher of its own list read the marker.
+    private const string TargetLine = "target: version 1.0, hp 1234, plain 1234, health 100, changed False, scan " + TargetMarker + ", watch "
+        + TargetMarker;
 
     // The 2nd script writes this line in init {} after it started and reset the timer.
     private const string TimerLine = "timer: NotRunning, Running, NotRunning";
@@ -125,7 +126,7 @@ public sealed class LiveSplitTests
         Assert.That(_lines, Does.Contain("update: inits 1, magic 23117"), Describe);
     }
 
-    // The made-up engine only uses public types of the base and of AslHelp.Engines. Its chains go through the registry into current.
+    // The made-up engine only uses public types of the base and of AslHelp.Engines. Its chains go through Helper.Watchers into current.
     [Test]
     public void Script_WatchesASampleChain_MapsItsValueIntoCurrent()
     {
@@ -182,18 +183,33 @@ public sealed class LiveSplitTests
         Assert.That(_liveLines, Does.Contain(TimerLine), Describe);
     }
 
-    // The watcher follows the pointer that the target wrote to root.txt and reads the 1234 behind it.
+    // The DeepPointer watcher follows the pointer that the target wrote to root.txt and reads the 1234 behind it.
     [Test]
     public void Script_WatchesAPointerPath_LogsTheValueOfTheTarget()
     {
         Assert.That(_targetLines.Any(static line => line.Contains("hp 1234")), Is.True, Describe);
     }
 
-    // The scan finds the UTF-16 marker in the main module of the target and ReadStringUtf16 reads it back.
+    // The 3rd script keeps its own MemoryWatcherList with a pointer watcher, a chain watcher of the plugin and a watcher of LiveSplit.
+    // It only calls UpdateAll(game) and reads vars.Watchers["hp"].Current, without Helper.Update().
+    [Test]
+    public void Script_WithItsOwnMemoryWatcherList_UpdatesAMixedList()
+    {
+        Assert.That(_targetLines.Any(static line => line.Contains("hp 1234, plain 1234, health 100, changed False")), Is.True, Describe);
+    }
+
+    // The scan finds the UTF-16 marker in the main module of the target and ReadString with ReadStringType.UTF16 reads it back.
     [Test]
     public void Script_ScansTheMainModule_ReadsTheMarkerBack()
     {
         Assert.That(_targetLines.Any(static line => line.Contains("scan " + TargetMarker)), Is.True, Describe);
+    }
+
+    // The script passes ReadStringType.AutoDetect of the LiveSplit that runs it and the watcher reads the UTF-16 marker.
+    [Test]
+    public void Script_WatchesAStringWithReadStringType_LogsTheString()
+    {
+        Assert.That(_targetLines.Any(static line => line.Contains("watch " + TargetMarker)), Is.True, Describe);
     }
 
     // target.jsonc has the SHA256 of the compiled target, so the plugin logs the version and the script reads it.
@@ -286,16 +302,19 @@ public sealed class LiveSplitTests
         return string.Concat(sha256.ComputeHash(stream).Select(static part => part.ToString("x2", null)));
     }
 
-    // Copy the test assembly as the plugin file and every assembly LiveSplit doesn't ship next to LiveSplit.exe.
+    // Copy the test assembly as the plugin file and every assembly LiveSplit doesn't ship. Skip the assemblies in Components too,
+    // because a 2nd LiveSplit.ScriptableAutoSplit next to LiveSplit.exe would give the plugin other ASL types than the script uses.
     private static void CopyPlugin(string liveSplit)
     {
         string tests = TestContext.CurrentContext.TestDirectory;
-        File.Copy(typeof(LiveSplitTests).Assembly.Location, Path.Combine(liveSplit, "Components", "asl-help-test"));
+        string components = Path.Combine(liveSplit, "Components");
+        File.Copy(typeof(LiveSplitTests).Assembly.Location, Path.Combine(components, "asl-help-test"));
 
         foreach (string file in Directory.GetFiles(tests, "*.dll"))
         {
-            string target = Path.Combine(liveSplit, Path.GetFileName(file));
-            if (!File.Exists(target))
+            string name = Path.GetFileName(file);
+            string target = Path.Combine(liveSplit, name);
+            if (!File.Exists(target) && !File.Exists(Path.Combine(components, name)))
             {
                 File.Copy(file, target);
             }
@@ -491,7 +510,7 @@ public sealed class LiveSplitTests
             """;
     }
 
-    // Watch the value behind the root pointer, scan for the marker and read the version, then log all 3 in 1 line.
+    // Watch the value behind the root pointer with a MemoryWatcher of LiveSplit, scan for the marker and read the version, then log them in 1 line.
     private static string TargetScript(string rootPath, string resultPath)
     {
         string signature = string.Join(" ", Encoding.Unicode.GetBytes(TargetMarker).Select(static part => part.ToString("X2", null)));
@@ -517,12 +536,25 @@ public sealed class LiveSplitTests
             {
                 try
                 {
-                    long root = long.Parse(File.ReadAllText(@"{{rootPath}}"));
-                    vars.Helper.Watchers["hp"] = vars.Helper.Watch<int>(new IntPtr(root), 0x8);
+                    IntPtr root = new IntPtr(long.Parse(File.ReadAllText(@"{{rootPath}}")));
                     IntPtr marker = vars.Helper.Memory.Scan("{{signature}}");
-                    vars.Marker = vars.Helper.Memory.ReadStringUtf16({{TargetMarker.Length}}, marker);
+                    vars.Marker = vars.Helper.Memory.ReadString(marker, ReadStringType.UTF16, {{TargetMarker.Length}});
+
+                    var hp = vars.Helper.Watch<int>(new DeepPointer(root, 0x8));
+                    hp.Name = "hp";
+                    var health = vars.Helper.Watch(vars.Helper.Sample.GetRoot().Player.Health);
+                    health.Name = "health";
+                    var text = vars.Helper.WatchString(marker, ReadStringType.AutoDetect, {{TargetMarker.Length}});
+                    text.Name = "marker";
+                    vars.Watchers = new MemoryWatcherList
+                    {
+                        hp,
+                        health,
+                        text,
+                        new MemoryWatcher<int>(new DeepPointer(root, 0x8)) { Name = "plain" },
+                    };
+
                     vars.Version = vars.Helper.Version;
-                    vars.Helper.Load();
                 }
                 catch (Exception ex)
                 {
@@ -532,12 +564,14 @@ public sealed class LiveSplitTests
 
             update
             {
-                vars.Helper.Update();
-                vars.Helper.Watchers.MapTo(current);
+                vars.Watchers.UpdateAll(game);
 
-                if (!vars.Logged)
+                if (!vars.Logged && vars.Watchers["marker"].Current != null)
                 {
-                    vars.Log("target: version " + vars.Version + ", hp " + current.hp + ", scan " + vars.Marker);
+                    vars.Log(
+                        "target: version " + vars.Version + ", hp " + vars.Watchers["hp"].Current + ", plain " + vars.Watchers["plain"].Current
+                            + ", health " + vars.Watchers["health"].Current + ", changed " + vars.Watchers["hp"].Changed
+                            + ", scan " + vars.Marker + ", watch " + vars.Watchers["marker"].Current);
                     vars.Logged = true;
                 }
             }

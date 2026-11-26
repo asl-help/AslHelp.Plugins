@@ -182,6 +182,14 @@
           ],
           "description": "The build configuration of the game, which picks the profile document. The default reads it from the name of the executable. A spelling matches ignoring case."
         },
+        "guess": {
+          "type": "string",
+          "enum": [
+            "disallow",
+            "allow"
+          ],
+          "description": "Whether the plugin takes the nearest document when no document lists the version of the game. The default allows it and logs a warning. A spelling matches ignoring case."
+        },
         "profiles": {
           "type": "array",
           "items": {

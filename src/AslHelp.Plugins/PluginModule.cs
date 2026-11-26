@@ -14,7 +14,7 @@ public sealed class PluginModule
     /// <param name="module">The module that the memory lists.</param>
     internal PluginModule(MemoryModule module)
     {
-        Base = PluginMemory.ToIntPtr(module.Range.Start);
+        Base = (IntPtr)module.Range.Start;
         Module = module;
         Name = module.Name;
         Path = module.Path;

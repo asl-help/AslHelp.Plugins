@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="$(SrcPath)/AslHelp.Plugins.Unreal/AslHelp.Plugins.Unreal.csproj" />
+    <ProjectReference Include="$(LiveSplitPath)/src/LiveSplit.Core/LiveSplit.Core.csproj" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup>

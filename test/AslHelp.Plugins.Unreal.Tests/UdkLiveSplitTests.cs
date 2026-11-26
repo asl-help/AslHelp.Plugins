@@ -15,6 +15,9 @@ public sealed class UdkLiveSplitTests
     // The script writes this line on its 1st update.
     private const string ValuesLine = "[info] [Udk] values: intValue 1337, x 1";
 
+    // The script writes this line on its 2nd update with the value of the chain watcher in its own list.
+    private const string ClassicLine = "[info] [Udk] classic: intValue 1337";
+
     private static readonly TimeSpan _pollInterval = TimeSpan.FromMilliseconds(250);
 
     // Wait 5 minutes, because the 1st compile of a script took 27 s on a busy machine.
@@ -66,6 +69,13 @@ public sealed class UdkLiveSplitTests
         }
     }
 
+    // The script also keeps a chain watcher in its own MemoryWatcherList and updates it with UpdateAll(game).
+    [Test]
+    public void Script_WithItsOwnMemoryWatcherList_WatchesChains()
+    {
+        Assert.That(_lines, Has.One.EndsWith(ClassicLine), Describe);
+    }
+
     private string Describe()
     {
         return $"""
@@ -106,7 +116,8 @@ public sealed class UdkLiveSplitTests
                 _lines = LiveSplitFolder.ReadLines(logPath);
                 _resultLines = LiveSplitFolder.ReadLines(resultPath);
 
-                bool done = _lines.Any(static line => line.EndsWith(ValuesLine, StringComparison.Ordinal));
+                bool done = _lines.Any(static line => line.EndsWith(ValuesLine, StringComparison.Ordinal))
+                && _lines.Any(static line => line.EndsWith(ClassicLine, StringComparison.Ordinal));
 
                 if (done || process.HasExited || clock.Elapsed > _timeout)
                 {
@@ -152,6 +163,9 @@ public sealed class UdkLiveSplitTests
                     var data = vars.Helper.Unreal.GetPackage("Fixture").GetClass("FixtureData").GetInstances()[0];
                     vars.Helper.Watchers["intValue"] = data.IntValue;
                     vars.Helper.Watchers["pos"] = data.Position;
+                    var intValue = vars.Helper.Watch(data.IntValue);
+                    intValue.Name = "intValue";
+                    vars.Watchers = new MemoryWatcherList { intValue };
                     vars.Log("facts: " + vars.Helper.Unreal.EngineVersion + ", " + vars.Helper.Unreal.ProfileName);
                     vars.Helper.Load();
                 }
@@ -171,11 +185,17 @@ public sealed class UdkLiveSplitTests
             {
                 vars.Helper.Update();
                 vars.Helper.Watchers.MapTo(current);
+                vars.Watchers.UpdateAll(game);
                 vars.Ticks++;
 
                 if (vars.Ticks == 1)
                 {
                     vars.Log("values: intValue " + current.intValue + ", x " + current.pos.X);
+                }
+
+                if (vars.Ticks == 2)
+                {
+                    vars.Log("classic: intValue " + vars.Watchers["intValue"].Current);
                 }
             }
 

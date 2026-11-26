@@ -62,6 +62,15 @@ public sealed class PluginOptionsTests
             Throws.InvalidOperationException.With.Message.Contains("debug").And.Message.Contains("shipping").And.Message.Contains("development"));
     }
 
+    // The guess is a choice too, so a typo fails in startup {} with the spellings it takes.
+    [Test]
+    public void Initialize_AnUnknownGuess_ThrowsWithTheChoices()
+    {
+        Assert.That(
+            () => _plugin!.Initialize(new { unreal = new { guess = "never" } }),
+            Throws.InvalidOperationException.With.Message.Contains("never").And.Message.Contains("allow").And.Message.Contains("disallow"));
+    }
+
     // The binder checks the keys of the nested object, so the unknown key profile fails in startup {} and not on the 1st attach.
     [Test]
     public void Initialize_AnUnknownUnrealKey_ThrowsWithTheKey()

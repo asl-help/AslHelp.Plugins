@@ -39,7 +39,6 @@ public abstract partial class PluginBase
     private readonly IScriptHost _scriptHost;
     private readonly SettingsBuilder _settings;
     private readonly TickCounter _ticks = new();
-    private readonly WatcherRegistry _watchers;
 
     private TimingAlerts? _alerts;
     private Process? _clearedGame;
@@ -51,6 +50,14 @@ public abstract partial class PluginBase
     private string? _scriptFolder;
     private bool _shutDown;
     private GameVersions? _versions;
+    private WatcherRegistry? _watchers;
+
+    // Add the handler before a method that uses a type of LiveSplit.ScriptableAutoSplit compiles, because the JIT loads that
+    // assembly then.
+    static PluginBase()
+    {
+        ComponentAssemblies.Register();
+    }
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="PluginBase"/> class for the LiveSplit script that creates it.
@@ -69,7 +76,6 @@ public abstract partial class PluginBase
         _scriptHost = scriptHost;
         _settings = new(scriptHost);
         Timer = new(scriptHost);
-        _watchers = new(_ticks);
         _options = AddOptions<PluginOptions>();
     }
 
@@ -154,9 +160,10 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
-    ///     Gets the watchers of the script by name.
+    ///     Gets the watchers of the script by name, which <see cref="Update"/> updates.
     /// </summary>
     /// <remarks>
+    ///     The registry takes a chain, any <c>IWatcherSource</c> or a watcher of LiveSplit and gives back LiveSplit watchers.
     ///     The watchers belong to 1 game process, so <c>init {}</c> registers them again for the next process.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
@@ -171,7 +178,7 @@ public abstract partial class PluginBase
             // Sync first, so a process that changed without exit {} clears its watchers before init {} registers new ones.
             Sync();
 
-            return _watchers;
+            return _watchers!;
         }
     }
 
@@ -403,7 +410,8 @@ public abstract partial class PluginBase
     ///     Watches a text file that the game appends lines to, like its log.
     /// </summary>
     /// <remarks>
-    ///     The same file returns the same watcher. The watcher reads the file from the top again when the game process changes,
+    ///     The watcher is a LiveSplit <c>MemoryWatcher</c> whose <c>Current</c> is the last whole line. <see cref="Update"/> updates
+    ///     it. The same file returns the same watcher. The watcher reads the file from the top again when the game process changes,
     ///     because most games write a new log on each launch.
     /// </remarks>
     /// <param name="path">The path of the file, relative to the folder of the script.</param>
@@ -463,13 +471,15 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
-    ///     Moves every watcher on to the next tick. Call it as the 1st line of <c>update {}</c>.
+    ///     Updates every watcher of <see cref="Watchers"/> and every file watcher. Call it as the 1st line of <c>update {}</c>.
     /// </summary>
     /// <remarks>
-    ///     A watcher reads on the 1st use after this call, at most once per tick.
+    ///     The watchers update in 1 round on 1 tick, so chains that share the start of their path read it once. A watcher of the
+    ///     round ignores the next update outside the round, like <c>UpdateAll(game)</c> of a list of the script after it.
+    ///     The plugin watchers log why a read failed once per reason, like <c>watcher hp: reason</c>. They log <c>watcher hp: ok</c>
+    ///     when the watcher reads again.
     ///     Also writes a <see langword="null"/> <see cref="Game"/> to LiveSplit and connects to a game process that changed.
-    ///     It checks the latest read of the watcher of each source and logs why it failed once per reason, like
-    ///     <c>watcher hp: reason</c>. It logs <c>watcher hp: ok</c> when the watcher reads again.
+    ///     Without a game it only updates the file watchers.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     ///     <see cref="Initialize()"/> didn't run yet or <see cref="Shutdown"/> already ran.
@@ -487,8 +497,24 @@ public abstract partial class PluginBase
         _clearedGame = null;
 
         Sync();
-        _ticks.Advance();
-        _watchers.Check(_log!);
+
+        _ticks.BeginRound();
+        try
+        {
+            if (_process is { } game)
+            {
+                _watchers!.UpdateAll(game);
+            }
+
+            foreach (var fileWatcher in _fileWatchers)
+            {
+                _ = fileWatcher.Update(_process);
+            }
+        }
+        finally
+        {
+            _ticks.EndRound();
+        }
     }
 
     /// <summary>
@@ -594,7 +620,6 @@ public abstract partial class PluginBase
             throw new InvalidOperationException(SR.InitializeTwice);
         }
 
-        // Read the path once, because LiveSplitScriptHost finds it through reflection.
         string scriptPath = _scriptHost.ScriptPath;
         _scriptFolder = Path.GetDirectoryName(scriptPath)!;
         ThrowIfFailed(bind());
@@ -630,6 +655,7 @@ public abstract partial class PluginBase
         _alerts = new(_scriptHost, log);
         _log = log;
         _versions = versions;
+        _watchers = new(_ticks, log);
         _initialized = true;
 
         return this;
@@ -667,7 +693,7 @@ public abstract partial class PluginBase
 
         try
         {
-            _memory = new(new RemoteProcessMemory(game));
+            _memory = new(new RemoteProcessMemory(game), game);
         }
         catch (Win32Exception ex)
         {
@@ -701,7 +727,7 @@ public abstract partial class PluginBase
         _openError = null;
         _process = null;
         _versions?.Reset();
-        _watchers.Clear();
+        _watchers?.Clear();
     }
 
     private void ThrowIfNotInitialized()

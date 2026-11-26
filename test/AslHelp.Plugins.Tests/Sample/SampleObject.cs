@@ -1,4 +1,5 @@
 using AslHelp.Engines;
+using AslHelp.Engines.Errors;
 using AslHelp.Memory;
 using AslHelp.Memory.Watching;
 using System;
@@ -15,6 +16,7 @@ namespace AslHelp.Plugins.Tests.Sample;
 ///     outside the repo can build on them. A member is a number, a <see cref="string"/>, an <see cref="Address"/>,
 ///     another object, <see langword="null"/> for an object that isn't there, a <see cref="List{T}"/> of items,
 ///     a <see cref="Dictionary{TKey, TValue}"/> of items by key or a <see cref="StructValue"/>.
+///     A member name matches ignoring case, but the exact name wins, like the names of a real engine.
 /// </remarks>
 /// <param name="name">The name of the object, which starts the text of its path.</param>
 /// <param name="className">The name of the class of the object.</param>
@@ -40,7 +42,7 @@ internal sealed class SampleObject(
     /// <summary>
     ///     Gets the path that starts at the object.
     /// </summary>
-    public IMemberPath Path => new SamplePath(this, []);
+    public IMemberPath Path => new SamplePath(this, [], true);
 
     /// <summary>
     ///     Creates a world of the made-up engine with a player and a boss that isn't there yet.
@@ -66,9 +68,10 @@ internal sealed class SampleObject(
 
 file sealed class SamplePath(
     SampleObject root,
-    SampleStep[] steps) : IMemberPath
+    SampleStep[] steps,
+    bool isChecked) : IMemberPath
 {
-    public static IMemoryReader Memory { get; } = new BufferMemory(Address.Zero, [], MemoryLayout.X64);
+    public bool IsChecked => isChecked;
 
     public Result<IMemberPath> Count()
     {
@@ -95,6 +98,11 @@ file sealed class SamplePath(
         ArgumentNullException.ThrowIfNull(name);
 
         return Step(new MemberStep(name));
+    }
+
+    public Result<object?> Read()
+    {
+        return Read(out _);
     }
 
     public Result<T> Read<T>()
@@ -138,7 +146,7 @@ file sealed class SamplePath(
                 }
                 case (MemberStep member, SampleObject obj):
                 {
-                    if (!obj.Members.TryGetValue(member.Name, out current))
+                    if (!TryGetMember(obj, member.Name, out current))
                     {
                         fits = false;
 
@@ -194,19 +202,40 @@ file sealed class SamplePath(
         return Result.Ok(current);
     }
 
+    private static bool TryGetMember(SampleObject obj, string name, out object? member)
+    {
+        if (obj.Members.TryGetValue(name, out member))
+        {
+            return true;
+        }
+
+        foreach (var pair in obj.Members)
+        {
+            if (string.Equals(pair.Key, name, StringComparison.OrdinalIgnoreCase))
+            {
+                member = pair.Value;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private SamplePath Start(int stepCount)
     {
         var start = new SampleStep[stepCount];
         Array.Copy(steps, start, stepCount);
 
-        return new SamplePath(root, start);
+        return new SamplePath(root, start, true);
     }
 
+    // Check the step when the path reads to its end or doesn't fit. Any other failure leaves the step unchecked, like a null object.
     private Result<IMemberPath> Step(SampleStep step)
     {
-        SamplePath path = new(root, [.. steps, step]);
+        SamplePath reading = new(root, [.. steps, step], true);
+        bool read = !reading.Read(out bool fits).TryUnwrapErr(out var error);
 
-        return !path.Read(out bool fits).TryUnwrapErr(out var error) || fits ? Result.Ok<IMemberPath>(path) : error;
+        return !fits ? error! : Result.Ok<IMemberPath>(new SamplePath(root, [.. steps, step], read));
     }
 }
 
@@ -226,9 +255,9 @@ file sealed class SampleSource<T>(
 
 file sealed class SampleWatcher<T>(
     ITickCounter ticks,
-    SamplePath path) : Watcher<T>(ticks, SamplePath.Memory)
+    SamplePath path) : Watcher<T>(ticks)
 {
-    protected override Result<T> Read(IMemoryReader reader)
+    protected override Result<T> Read()
     {
         return path.Read<T>();
     }
@@ -269,35 +298,45 @@ file sealed record MemberStep(
 
 file sealed record MismatchError(
     SamplePath Start,
-    SampleStep Step) : ResultError
+    SampleStep Step) : MemberPathError
 {
+    public override bool IsShapeMismatch => true;
+
     public override string Message => $"{Start} doesn't take {Step}.";
 }
 
 file sealed record MissingItemError(
     SamplePath Start,
-    SampleStep Step) : ResultError
+    SampleStep Step) : MemberPathError
 {
+    public override bool IsShapeMismatch => false;
+
     public override string Message => $"{Start} doesn't have the item {Step}.";
 }
 
 file sealed record MissingMemberError(
     string TypeName,
-    string Name) : ResultError
+    string Name) : MemberPathError
 {
+    public override bool IsShapeMismatch => true;
+
     public override string Message => $"{TypeName} doesn't have a member {Name}.";
 }
 
 file sealed record NullObjectError(
     SamplePath Path,
-    SamplePath Start) : ResultError
+    SamplePath Start) : MemberPathError
 {
+    public override bool IsShapeMismatch => false;
+
     public override string Message => $"Can't read {Path}: {Start} is null.";
 }
 
 file sealed record WrongTypeError(
     SamplePath Path,
-    string TypeName) : ResultError
+    string TypeName) : MemberPathError
 {
+    public override bool IsShapeMismatch => true;
+
     public override string Message => $"{Path} isn't a {TypeName}.";
 }

@@ -176,7 +176,7 @@ public sealed partial class PluginMemory
     /// </exception>
     public IntPtr ReadGlobal(IntPtr address, int size = 4)
     {
-        return ToIntPtr(Unwrap(AddressResolver.FromRelative(0, size)(Remote, ToAddress(address))));
+        return (IntPtr)Unwrap(AddressResolver.FromRelative(0, size)(Remote, (Address)address));
     }
 
     /// <summary>
@@ -195,7 +195,7 @@ public sealed partial class PluginMemory
     /// </exception>
     public IntPtr ReadBranch(IntPtr address, int size = 4)
     {
-        return ToIntPtr(Unwrap(AddressResolver.FromDisplacement(0, size)(Remote, ToAddress(address))));
+        return (IntPtr)Unwrap(AddressResolver.FromDisplacement(0, size)(Remote, (Address)address));
     }
 
     private static MemoryRange ToRange(IntPtr start, int size)
@@ -205,14 +205,14 @@ public sealed partial class PluginMemory
             throw new ArgumentOutOfRangeException(nameof(size), size, null);
         }
 
-        return new(ToAddress(start), (ulong)size);
+        return new((Address)start, (ulong)size);
     }
 
     private IntPtr? ScanFirst(MemoryRange range, string signature, int offset)
     {
         foreach (var match in Matches(range, signature))
         {
-            return ToIntPtr(match + offset);
+            return (IntPtr)(match + offset);
         }
 
         return null;
@@ -223,7 +223,7 @@ public sealed partial class PluginMemory
         List<IntPtr> matches = [];
         foreach (var match in Matches(range, signature))
         {
-            matches.Add(ToIntPtr(match + offset));
+            matches.Add((IntPtr)(match + offset));
         }
 
         return [.. matches];

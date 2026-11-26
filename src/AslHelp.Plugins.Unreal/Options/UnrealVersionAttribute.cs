@@ -1,4 +1,4 @@
-using AslHelp.Engines.Profiles;
+using AslHelp.Engines.Unreal;
 using AslHelp.Options;
 using System;
 using System.Text.Json;
@@ -20,7 +20,7 @@ internal sealed class UnrealVersionAttribute : OptionValidationAttribute
         ArgumentNullException.ThrowIfNull(value);
 
         // Check the major like UnrealTarget.Detect, which takes a year for UDK and 4 or more for Unreal Engine 4 and 5.
-        if (!ProfileVersion.TryParse(value.ToString(), out var version) || version.Major < 4)
+        if (UnrealTarget.ParseVersion(value.ToString()) is not { } version || version.Parts[0] < 4)
         {
             throw new JsonException(SR.FormatVersionInvalid(origin, path, value));
         }

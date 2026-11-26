@@ -8,23 +8,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Added
 - `AslHelp.Plugins` with `PluginBase`. Every engine plugin derives from it. A script calls `Initialize`, `Update`, `Load`, `Exit` and `Shutdown` in its actions and sets `Game` to `null` to make LiveSplit look for the process again.
-- `PluginBase.Watchers` registers a `Watcher` or an `IWatcherSource` by name and `MapTo(current)` writes every value into `current`.
+- `PluginBase.Watchers` (`WatcherRegistry`) keeps the watchers of a script by name. It takes a LiveSplit watcher or an `IWatcherSource` and gives back LiveSplit watchers. `Update()` updates them in 1 round and `MapTo(current)` writes every value into `current`. It also has `ResetAll()` like a LiveSplit `MemoryWatcherList`.
 - `IEngine<TSurface>` and `AttachedEngine<TSurface>` for an engine plugin that attaches its surface once per game process. `AttachedEngine` tries a failed attach again 64 uses later.
 - `Initialize(optionsPath)` reads a JSON options file with comments beside the script and `Initialize(options)` takes an anonymous object with the same keys. The base options are `gameName`, `logLevel`, `logFiles` and `settings`. An engine plugin adds its own with `AddOptions<TOptions>()`.
 - `Log`, `LogFormat` and `LogToFile`. `Initialize` also sets `vars.Log` and `vars.LogFormat` of the script.
 - `Settings.Add` takes a dictionary of labels or a table with id, label, parent, enabled and toolTip.
 - `Timer` starts, splits, pauses and resets the LiveSplit timer. `AlertGameTime`, `AlertLoadless` and `AlertRealTime` offer to switch the timing method.
-- `Watch<T>`, `WatchArray<T>`, `WatchString` and `WatchStringUtf16` create watchers of a pointer path that starts at an offset in the main module, an offset in a module or an address.
-- `Memory` reads the game right away, lists its modules and scans for signatures. `ReadGlobal` and `ReadBranch` read the address that a found instruction points at.
+- `Watch<T>`, `WatchArray<T>` and `WatchString` take a LiveSplit `DeepPointer` or an address and return LiveSplit watchers (`PluginWatcher<T>`, `PluginWatcher`, `PluginStringWatcher`), so a script can mix them with its own watchers in a `MemoryWatcherList`. `Watch(source)` does the same for a chain. Each update of a watcher is 1 read, so a list of the script only needs `UpdateAll(game)`. `WatchString` and `Memory.ReadString` take the `ReadStringType` of LiveSplit and count the length in units of the encoding, not in bytes.
+- `Memory` reads the game right away at a `DeepPointer` or an address, lists its modules and scans for signatures. `ReadGlobal` and `ReadBranch` read the address that a found instruction points at.
 - `Version` returns the 1st entry of the new `versions` option whose hash and memory size match the game. `GetHash` and `GetMemorySize` return the hash and the memory size of a module.
-- `WatchFile` watches a text file and gives the lines the game appended since the last tick.
-- `AslHelp.Plugins.Unreal` (`asl-help-unreal.dll`) reads games of Unreal Engine 3, 4 and 5. It reads the engine version from the executable and picks one of the profile documents it ships. The new `unreal` option takes `version`, `configuration` and `profiles` (more documents by path, which win over the shipped documents).
+- `WatchFile` returns a LiveSplit watcher of a text file. `Current` is the last line and `Lines` the lines of the latest update.
+- `AslHelp.Plugins.Unreal` (`asl-help-unreal.dll`) reads games of Unreal Engine 3, 4 and 5. It reads the engine version from the executable and picks one of the profile documents it ships. The new `unreal` option takes `version`, `configuration`, `guess` (`allow` takes the nearest document with a warning when no document lists the version, `disallow` fails instead) and `profiles` (more documents by path, which win over the shipped documents).
 - `Unreal.GetGWorld()`, `GetGEngine()` and `GetSubsystem(name)` give member chains. `GetPackage(name)` and `GetPackages()` give packages with `GetClass`, `GetClasses` and each class as a member. A class has `GetProperty`, `GetProperties`, `GetInstances` and `GetDerivedClasses`. `EngineVersion` and `ProfileName` give the detected version and the picked document.
-- `MemberChain` lets a script write any `IMemberPath` as code (`root.Player.Items[2]`) and register it in `Watchers`. A struct value reaches `current` with its members by name (`StructMembers`) and an object as an `IntPtr`, from any watcher source and also inside an array, a set or a map. `DynamicMembers` is the base for other values with members by name.
+- `MemberChain` lets a script write any `IMemberPath` as code (`root.Player.Items[2]`) and register it in `Watchers`. A struct value reaches `current` with its members by name (`StructMembers`) and an object as an `IntPtr`, from any watcher source and also inside an array, a set or a map. A map with objects or structs as its keys or values reaches a script as a `Dictionary<object, object>`. `DynamicMembers` is the base for other values with members by name.
 - `PluginBase.Log(LogLevel, value)` writes a line at any level, like a warning of an engine plugin.
 - `asl-help-unreal.dll` is 1 merged file that a script loads with `Assembly.Load(File.ReadAllBytes("Components/asl-help-unreal"))`.
-- `Update()` checks the latest read of the watcher of a chain or another source and logs why it failed, once per reason.
+- The watchers of the plugin log why a read failed, once per reason. A member that doesn't fit the class in the game logs an error.
+- `Read(chain)` and `Read<T>(chain)` read a chain once.
+- The members of a struct value match ignoring case, but the exact name wins.
 - PluginBase.ScriptFolder gives an engine plugin the folder of the script.
-- PluginMemory.ToIntPtr(address) converts an address of AslHelp.Memory for a script.
 
 [Unreleased]: https://github.com/asl-help/AslHelp.Plugins/commits/main

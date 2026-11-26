@@ -1,4 +1,5 @@
 using AslHelp.Plugins.Hosting;
+using LiveSplit.Model;
 using System.Collections.Generic;
 
 namespace AslHelp.Plugins.Tests;
@@ -14,9 +15,9 @@ internal sealed class FakeScriptTimer : IScriptTimer
     public List<string> Calls { get; } = [];
 
     /// <summary>
-    ///     Gets or sets the phase of the timer. The default is <c>NotRunning</c>.
+    ///     Gets or sets the phase of the timer. The default is <see cref="TimerPhase.NotRunning"/>.
     /// </summary>
-    public string Phase { get; set; } = "NotRunning";
+    public TimerPhase Phase { get; set; }
 
     /// <summary>
     ///     Gets or sets the timing method. The default is real time.

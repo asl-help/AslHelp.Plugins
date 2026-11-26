@@ -1,20 +1,15 @@
+using AslHelp.Engines.Errors;
 using AslHelp.Logging;
 using AslHelp.Memory.Watching;
 using AslHelp.Plugins.Logging;
+using LiveSplitWatcher = LiveSplit.ComponentUtil.MemoryWatcher;
 
 namespace AslHelp.Plugins.Watching;
 
 /// <summary>
-///     Checks the watcher of a source and logs why it fails.
+///     Logs why the reads of 1 watcher fail, once per reason.
 /// </summary>
-/// <remarks>
-///     Reads <see cref="Watcher.Error"/>, the error of the latest read, which doesn't read the game.
-/// </remarks>
-/// <param name="name">The name of the watcher in the registry.</param>
-/// <param name="watcher">The watcher of the source.</param>
-internal sealed class WatcherCheck(
-    string name,
-    Watcher watcher)
+internal sealed class WatcherCheck
 {
     private ResultError? _error;
     private string? _reason;
@@ -23,13 +18,17 @@ internal sealed class WatcherCheck(
     ///     Logs the reason of the latest read of the watcher when it changed.
     /// </summary>
     /// <remarks>
-    ///     Logs a warning with a new reason and an information line when the watcher reads again after a failure.
+    ///     Logs an error for a path that doesn't fit the classes of the game, like a misspelled member, a warning with any other
+    ///     new reason and an information line when the watcher reads again after a failure.
     /// </remarks>
     /// <param name="log">The log of the plugin.</param>
-    public void Check(PluginLog log)
+    /// <param name="liveSplitWatcher">The LiveSplit watcher, whose name starts the line.</param>
+    /// <param name="watcher">The watcher of AslHelp.Memory, whose text starts the line when the LiveSplit watcher doesn't have a name.</param>
+    public void Check(PluginLog log, LiveSplitWatcher liveSplitWatcher, Watcher watcher)
     {
-        // Skip the same error, because the watcher keeps it until its next read and its message can format on each get.
         var error = watcher.Error;
+
+        // Skip the same error, because the watcher keeps it until its next read and its message can format on each get.
         if (ReferenceEquals(error, _error))
         {
             return;
@@ -44,14 +43,17 @@ internal sealed class WatcherCheck(
             return;
         }
 
+        // Build the label only for a line, because the text of a watcher allocates.
         _reason = reason;
+        string label = liveSplitWatcher.Name ?? watcher.ToString();
         if (reason is null)
         {
-            log.Write(LogLevel.Information, "watcher " + name + ": ok");
+            log.Write(LogLevel.Information, "watcher " + label + ": ok");
         }
         else
         {
-            log.Write(LogLevel.Warning, "watcher " + name + ": " + reason);
+            var level = error is MemberPathError { IsShapeMismatch: true } ? LogLevel.Error : LogLevel.Warning;
+            log.Write(level, "watcher " + label + ": " + reason);
         }
     }
 }

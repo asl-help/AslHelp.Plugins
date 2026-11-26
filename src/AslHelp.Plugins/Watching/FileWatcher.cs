@@ -1,20 +1,28 @@
-using AslHelp.Memory.Watching;
+using LiveSplit.ComponentUtil;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 
 namespace AslHelp.Plugins.Watching;
 
 /// <summary>
-///     Provides the lines that a game appends to a text file, like its log, once per tick.
+///     Represents a LiveSplit <see cref="MemoryWatcher"/> of the lines that a game appends to a text file, like its log.
 /// </summary>
 /// <remarks>
-///     Starts at the end of the file or at its start when it doesn't exist yet. Reads the file on the 1st use of a tick and
-///     starts over at the top when the file got shorter or the game process changed. The watcher keeps a line without its line break until the rest
-///     arrives. The file is UTF-8 with or without a byte order mark and a line ends at <c>\n</c> or <c>\r\n</c>.
+///     <para>
+///         <c>Current</c> is the last whole line and <c>Old</c> the one of the update before. <c>Changed</c> is
+///         <see langword="true"/> when a line arrived, also on the 1st update. <see cref="PluginBase.Update"/> updates the watcher
+///         like the watchers of <see cref="PluginBase.Watchers"/>.
+///     </para>
+///     <para>
+///         The watcher starts at the end of the file and at its start when the file doesn't exist yet. It reads from the top again
+///         when the file got shorter or the game process changed. The watcher keeps a line without its line break until the rest arrives.
+///         The file is UTF-8 with or without a byte order mark and a line ends at <c>\n</c> or <c>\r\n</c>.
+///     </para>
 /// </remarks>
-public sealed class FileWatcher
+public sealed class FileWatcher : MemoryWatcher
 {
     private const int BufferSize = 4096;
 
@@ -24,18 +32,21 @@ public sealed class FileWatcher
     private readonly FileInfo _file;
     private readonly List<string> _lines = [];
     private readonly StringBuilder _partial = new();
-    private readonly ITickCounter _ticks;
+    private readonly TickCounter _ticks;
 
     private bool _atStart;
     private long _position;
-    private long _readTick = -1;
+
+    // Start before the 1st round, so the 1st update reads.
+    private long _round = -1;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="FileWatcher"/> class.
     /// </summary>
     /// <param name="path">The full path of the file.</param>
     /// <param name="ticks">The ticks of the plugin.</param>
-    internal FileWatcher(string path, ITickCounter ticks)
+    internal FileWatcher(string path, TickCounter ticks)
+        : base(IntPtr.Zero)
     {
         _file = new(path);
         _position = _file.Exists ? _file.Length : 0;
@@ -45,31 +56,9 @@ public sealed class FileWatcher
     }
 
     /// <summary>
-    ///     Gets the last whole line of the file since the watcher started or <see langword="null"/> before the 1st line.
+    ///     Gets the whole lines that the file got on the latest update, in order.
     /// </summary>
-    public string? Last
-    {
-        get
-        {
-            Refresh();
-
-            return field;
-        }
-        private set;
-    }
-
-    /// <summary>
-    ///     Gets the whole lines that the file got since the last tick, in order.
-    /// </summary>
-    public IReadOnlyList<string> Lines
-    {
-        get
-        {
-            Refresh();
-
-            return _lines;
-        }
-    }
+    public IReadOnlyList<string> Lines => _lines;
 
     /// <summary>
     ///     Gets the full path of the file.
@@ -77,11 +66,11 @@ public sealed class FileWatcher
     public string Path { get; }
 
     /// <summary>
-    ///     Checks the lines of this tick for a text.
+    ///     Checks the lines of the latest update for a text.
     /// </summary>
     /// <param name="text">The text, which matches by its exact chars.</param>
     /// <returns>
-    ///     <see langword="true"/> when a line of this tick contains <paramref name="text"/>.
+    ///     <see langword="true"/> when a line of the latest update contains <paramref name="text"/>.
     /// </returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="text"/> is <see langword="null"/>.
@@ -90,7 +79,7 @@ public sealed class FileWatcher
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        foreach (string line in Lines)
+        foreach (string line in _lines)
         {
             if (line.Contains(text))
             {
@@ -102,7 +91,52 @@ public sealed class FileWatcher
     }
 
     /// <summary>
-    ///     Reads the file from the top again on the next read.
+    ///     Reads the lines the file got since the update before.
+    /// </summary>
+    /// <param name="process">The game process, which the watcher doesn't use.</param>
+    /// <returns>
+    ///     <see langword="true"/> when a line arrived.
+    /// </returns>
+    public override bool Update(Process? process)
+    {
+        if (!_ticks.Begin(ref _round))
+        {
+            return false;
+        }
+
+        // Clear the lines with Changed, so an update that skips the read doesn't give the lines of the update before again.
+        Changed = false;
+        _lines.Clear();
+        if (!Enabled || !CheckInterval())
+        {
+            return false;
+        }
+
+        Read();
+        Old = Current;
+
+        if (_lines.Count == 0)
+        {
+            return false;
+        }
+
+        Current = _lines[_lines.Count - 1];
+        Changed = true;
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Sets both lines to <see langword="null"/> and keeps the position in the file.
+    /// </summary>
+    public override void Reset()
+    {
+        Current = null;
+        Old = null;
+    }
+
+    /// <summary>
+    ///     Reads the file from the top again on the next update.
     /// </summary>
     internal void Restart()
     {
@@ -112,18 +146,9 @@ public sealed class FileWatcher
         _atStart = true;
     }
 
-    private void Refresh()
+    private void Read()
     {
-        long tick = _ticks.Value;
-        if (tick == _readTick)
-        {
-            return;
-        }
-
-        _readTick = tick;
-        _lines.Clear();
-
-        // Check the length first and open the file only when it changed, because a script uses the watcher every tick.
+        // Check the length first and open the file only when it changed, because a script updates the watcher every tick.
         _file.Refresh();
         if (!_file.Exists)
         {
@@ -157,7 +182,7 @@ public sealed class FileWatcher
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Try again on the next tick, like for a file the game has open without sharing it.
+            // Try again on the next update, like for a file the game has open without sharing it.
         }
     }
 
@@ -193,9 +218,7 @@ public sealed class FileWatcher
                 length--;
             }
 
-            string line = _partial.ToString(0, length);
-            _lines.Add(line);
-            Last = line;
+            _lines.Add(_partial.ToString(0, length));
             _ = _partial.Clear();
 
             start = end + 1;

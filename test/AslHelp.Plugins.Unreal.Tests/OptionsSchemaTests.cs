@@ -30,6 +30,7 @@ public sealed class OptionsSchemaTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(properties.TryGetProperty("configuration", out _), Is.True);
+            Assert.That(properties.TryGetProperty("guess", out _), Is.True);
             Assert.That(properties.TryGetProperty("profiles", out _), Is.True);
             Assert.That(properties.TryGetProperty("version", out _), Is.True);
             Assert.That(properties.TryGetProperty("profile", out _), Is.False);

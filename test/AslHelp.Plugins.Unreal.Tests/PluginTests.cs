@@ -95,6 +95,21 @@ public sealed class PluginTests
         }
     }
 
+    // guess disallow refuses the nearest document, so the attach fails with the version a guess would take and nothing gets logged as a pick.
+    [Test]
+    public void Unreal_AGuessOfDisallow_ThrowsWithTheNearestVersion()
+    {
+        _plugin!.Initialize(new { unreal = new { version = "4.19.9", guess = "disallow" } });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                () => _plugin!.Unreal,
+                Throws.InvalidOperationException.With.Message.StartsWith($"No profile lists unreal4 4.19.9 {Key}.").And.Message.Contains(Version));
+            Assert.That(_trace!.Texts, Has.None.Contains("unreal profile"));
+        }
+    }
+
     // A relative path starts in the folder of the script, so the message shows where the plugin looked.
     [Test]
     public void Unreal_AProfilesFileThatIsMissing_ThrowsWithTheFullPath()

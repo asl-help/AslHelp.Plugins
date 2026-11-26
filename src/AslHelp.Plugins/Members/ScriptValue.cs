@@ -3,6 +3,7 @@ using AslHelp.Memory;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AslHelp.Plugins.Members;
 
@@ -21,29 +22,36 @@ internal static class ScriptValue
     /// <param name="value">The value of the path.</param>
     /// <returns>
     ///     A <see cref="StructMembers"/> for a <see cref="StructValue"/>, an <see cref="IntPtr"/> for an <see cref="Address"/>,
-    ///     a new array, <see cref="HashSet{T}"/> or <see cref="Dictionary{TKey, TValue}"/> of those for one of these types
-    ///     and any other value as it is.
+    ///     a new array or <see cref="HashSet{T}"/> of those for an array or a set of these types,
+    ///     a new <see cref="Dictionary{TKey, TValue}"/> of <see cref="object"/> keys and values for a map with these types as its keys
+    ///     or its values and any other value as it is.
     /// </returns>
     public static object? From(object? value)
     {
         return value switch
         {
-            StructValue structValue => new StructMembers(structValue),
-            Address address => PluginMemory.ToIntPtr(address),
-            Address[] addresses => Array.ConvertAll(addresses, PluginMemory.ToIntPtr),
-            StructValue[] structValues => Array.ConvertAll(structValues, static structValue => new StructMembers(structValue)),
-            IDictionary dictionary when ScriptArguments(dictionary.GetType(), typeof(Dictionary<,>)) is { } arguments
-                => FromDictionary(dictionary, arguments),
-            IEnumerable set when ScriptArguments(set.GetType(), typeof(HashSet<>)) is { } arguments => FromSet(set, arguments[0]),
+            StructValue structValue => ToMembers(structValue),
+            Address address => ToIntPtr(address),
+            Address[] addresses => Array.ConvertAll(addresses, ToIntPtr),
+            StructValue[] structValues => Array.ConvertAll(structValues, ToMembers),
+            HashSet<Address> addresses => new HashSet<IntPtr>(addresses.Select(ToIntPtr)),
+            HashSet<StructValue> structValues => new HashSet<StructMembers>(structValues.Select(ToMembers)),
+            IDictionary map when NeedsConversion(map.Keys) || NeedsConversion(map.Values) => FromMap(map),
             _ => value,
         };
     }
 
-    private static IDictionary FromDictionary(IDictionary dictionary, Type[] arguments)
+    // Check the type of the keys or the values and not the items, so an empty map of objects also gets types a script can use.
+    private static bool NeedsConversion(ICollection items)
     {
-        var converted = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(arguments), dictionary.Count)!;
+        return items is IEnumerable<Address> or IEnumerable<StructValue>;
+    }
 
-        foreach (DictionaryEntry entry in dictionary)
+    private static Dictionary<object, object?> FromMap(IDictionary map)
+    {
+        Dictionary<object, object?> converted = [with(map.Count)];
+
+        foreach (DictionaryEntry entry in map)
         {
             converted.Add(From(entry.Key)!, From(entry.Value));
         }
@@ -51,52 +59,13 @@ internal static class ScriptValue
         return converted;
     }
 
-    // Create the set from a typed array, because HashSet<T> doesn't have an Add of the non-generic interfaces.
-    private static object FromSet(IEnumerable set, Type itemType)
+    private static IntPtr ToIntPtr(Address address)
     {
-        List<object?> converted = [];
-
-        foreach (object? item in set)
-        {
-            converted.Add(From(item));
-        }
-
-        var items = Array.CreateInstance(itemType, converted.Count);
-
-        for (int i = 0; i < converted.Count; i++)
-        {
-            items.SetValue(converted[i], i);
-        }
-
-        // Wrap the array, because an array of a reference type would expand into the params of CreateInstance.
-        return Activator.CreateInstance(typeof(HashSet<>).MakeGenericType(itemType), [items])!;
+        return (IntPtr)address;
     }
 
-    // Return the type arguments a script reads or null when the type isn't the collection or doesn't need a conversion.
-    private static Type[]? ScriptArguments(Type type, Type collectionType)
+    private static StructMembers ToMembers(StructValue structValue)
     {
-        if (!type.IsGenericType || type.GetGenericTypeDefinition() != collectionType)
-        {
-            return null;
-        }
-
-        var arguments = type.GetGenericArguments();
-        bool converts = false;
-
-        for (int i = 0; i < arguments.Length; i++)
-        {
-            if (arguments[i] == typeof(Address))
-            {
-                arguments[i] = typeof(IntPtr);
-                converts = true;
-            }
-            else if (arguments[i] == typeof(StructValue))
-            {
-                arguments[i] = typeof(StructMembers);
-                converts = true;
-            }
-        }
-
-        return converts ? arguments : null;
+        return new(structValue);
     }
 }

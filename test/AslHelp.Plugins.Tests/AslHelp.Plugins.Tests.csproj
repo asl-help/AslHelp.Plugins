@@ -6,6 +6,10 @@
 
   <ItemGroup>
     <ProjectReference Include="$(SrcPath)/AslHelp.Plugins/AslHelp.Plugins.csproj" />
+    <ProjectReference Include="$(LiveSplitPath)/src/LiveSplit.Core/LiveSplit.Core.csproj" ExcludeAssets="runtime" />
+    <ProjectReference
+      Include="$(LiveSplitPath)/components/LiveSplit.ScriptableAutoSplit/src/LiveSplit.ScriptableAutoSplit/LiveSplit.ScriptableAutoSplit.csproj"
+      ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,4 +1,5 @@
 using AslHelp.Engines;
+using AslHelp.Engines.Errors;
 using AslHelp.Memory;
 using AslHelp.Memory.Watching;
 using AslHelp.Plugins.Members;
@@ -150,6 +151,25 @@ public sealed class MemberChainTests
         Assert.That(() => _ = player.Health.Count, Throws.InvalidOperationException.With.Message.EqualTo("World.Player.Health doesn't take .Count."));
     }
 
+    // The member Count doesn't fit, but the number of items fails for another reason, so the watcher and Read give that reason.
+    [Test]
+    public void Count_AMemberThatDoesntFitAndACountThatDoesntReadYet_GivesTheCountError()
+    {
+        FixedError memberError = new(true, "Boss doesn't have a member Count.");
+        FixedError countError = new(false, "Can't read the items of World.Boss.");
+        dynamic root = new MemberChain(new FixedPath(new FixedPath(memberError), new FixedPath(countError)));
+        object count = root.Count;
+
+        var watcher = CreateWatcher(count, new ManualTicks());
+        _ = watcher.Current;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(watcher.Error, Is.SameAs(countError));
+            Assert.That(((MemberChain)count).Read().UnwrapErr(), Is.SameAs(countError));
+        }
+    }
+
     // A chain doesn't read on its own, so a script can't turn it into a value.
     [Test]
     public void Convert_ToAnInt_ThrowsABinderException()
@@ -188,69 +208,7 @@ public sealed class MemberChainTests
         }
     }
 
-    // A script can't refer to Address, so an object reads as an IntPtr and a list of objects as an IntPtr array.
-    [Test]
-    public void CreateWatcher_AnObjectAddress_GivesAnIntPtr()
-    {
-        var player = (SampleObject)_world.Members["Player"]!;
-        player.Members["Target"] = new Address(0x1234);
-        Address[] addresses = [new(0x10), Address.Zero];
-        IntPtr[] pointers = [new(0x10), IntPtr.Zero];
-        player.Members["Targets"] = addresses;
-        dynamic chain = Player();
-        ManualTicks ticks = new();
-
-        var target = CreateWatcher(chain.Target, ticks);
-        var targets = CreateWatcher(chain.Targets, ticks);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(target.Current, Is.EqualTo(new IntPtr(0x1234)));
-            Assert.That(targets.Current, Is.EqualTo(pointers));
-        }
-    }
-
-    // Old keeps the members of the tick before, like old.pos.X of a script.
-    [Test]
-    public void CreateWatcher_AStruct_GivesMembersByNameInCurrentAndOld()
-    {
-        var player = (SampleObject)_world.Members["Player"]!;
-        dynamic chain = Player();
-        ManualTicks ticks = new();
-        var watcher = CreateWatcher(chain.Position, ticks);
-        dynamic first = watcher.Current!;
-        bool changedFirst = watcher.Changed;
-
-        player.Members["Position"] = new StructValue("Vector", ["X", "Y", "Z"], [5f, 2f, 3f]);
-        ticks.Value++;
-        dynamic current = watcher.Current!;
-        dynamic old = watcher.Old!;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That((float)first.X, Is.EqualTo(1f));
-            Assert.That(changedFirst, Is.False);
-            Assert.That((float)current.X, Is.EqualTo(5f));
-            Assert.That((float)old.X, Is.EqualTo(1f));
-            Assert.That(watcher.Changed, Is.True);
-        }
-    }
-
-    // The path gives the same struct value while it doesn't change, so the chain doesn't wrap it again every tick.
-    [Test]
-    public void CreateWatcher_AnUnchangedStruct_KeepsTheSameWrapper()
-    {
-        dynamic chain = Player();
-        ManualTicks ticks = new();
-        var watcher = CreateWatcher(chain.Position, ticks);
-        object? first = watcher.Current;
-
-        ticks.Value++;
-
-        Assert.That(watcher.Current, Is.SameAs(first));
-    }
-
-    // The registry check reads Watcher.Error, so the watcher of the chain gives the error of the path.
+    // The plugin watcher logs Watcher.Error, so the watcher of the chain gives the error of the path.
     [Test]
     public void CreateWatcher_AFailedRead_PassesTheErrorOn()
     {
@@ -285,4 +243,82 @@ public sealed class MemberChainTests
 file sealed class ManualTicks : ITickCounter
 {
     public long Value { get; set; }
+}
+
+// An unchecked path with 1 fixed result, whose member Count and number of items are the paths it gets.
+file sealed class FixedPath(
+    Result<object?> result,
+    IMemberPath? member = null,
+    IMemberPath? count = null) : IMemberPath
+{
+    public FixedPath(IMemberPath member, IMemberPath count)
+        : this(Result.Ok<object?>(null), member, count)
+    {
+    }
+
+    public FixedPath(ResultError error)
+        : this((Result<object?>)error)
+    {
+    }
+
+    public bool IsChecked => false;
+
+    public Result<IMemberPath> Count()
+    {
+        return Result.Ok(count!);
+    }
+
+    public Watcher<object?> CreateWatcher(ITickCounter ticks)
+    {
+        return new FixedWatcher(ticks, result);
+    }
+
+    Watcher IWatcherSource.CreateWatcher(ITickCounter ticks)
+    {
+        return CreateWatcher(ticks);
+    }
+
+    public Result<IMemberPath> Item(PathKey key)
+    {
+        throw new NotSupportedException();
+    }
+
+    public Result<IMemberPath> Member(string name)
+    {
+        return Result.Ok(member!);
+    }
+
+    public Result<object?> Read()
+    {
+        return result;
+    }
+
+    public Result<T> Read<T>()
+    {
+        throw new NotSupportedException();
+    }
+
+    public Result<IWatcherSource<T>> Value<T>()
+    {
+        throw new NotSupportedException();
+    }
+}
+
+file sealed class FixedWatcher(
+    ITickCounter ticks,
+    Result<object?> result) : Watcher<object?>(ticks)
+{
+    protected override Result<object?> Read()
+    {
+        return result;
+    }
+}
+
+file sealed record FixedError(
+    bool IsShape,
+    string Text) : MemberPathError
+{
+    public override bool IsShapeMismatch => IsShape;
+
+    public override string Message => Text;
 }

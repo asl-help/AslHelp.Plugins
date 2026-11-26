@@ -1,0 +1,8 @@
+<Project>
+
+  <!-- Keep the package versions of the LiveSplit projects, which set them in each project. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+</Project>

@@ -36,10 +36,10 @@ public sealed class FileWatcherTests
 
         Append("new\n");
 
-        Assert.That(watcher.Lines, Is.EqualTo(["new"]));
+        Assert.That(Read(watcher), Is.EqualTo(["new"]));
     }
 
-    // The lines of a tick are gone on the next tick, but Last keeps the last line.
+    // The lines of an update are gone on the next update, but Current keeps the last line.
     [Test]
     public void Lines_AfterAnAppend_HasTheNewLinesOnce()
     {
@@ -47,34 +47,84 @@ public sealed class FileWatcherTests
         FileWatcher watcher = new(_path, _ticks);
 
         Append("a\nb\n");
-        string[] first = [.. watcher.Lines];
-        _ticks.Advance();
+        string[] first = Read(watcher);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(first, Is.EqualTo(["a", "b"]));
-            Assert.That(watcher.Lines, Is.Empty);
-            Assert.That(watcher.Last, Is.EqualTo("b"));
+            Assert.That(Read(watcher), Is.Empty);
+            Assert.That(watcher.Current, Is.EqualTo("b"));
         }
     }
 
-    // The watcher reads once per tick, so an append between 2 uses waits for the next tick.
+    // The round of Helper.Update() already read the file, so an update of a script list after it waits for the next round.
     [Test]
-    public void Lines_TwiceInOneTick_ReadsTheFileOnce()
+    public void Update_AfterHelperUpdate_DoesntReadAgain()
     {
         File.WriteAllText(_path, "");
         FileWatcher watcher = new(_path, _ticks);
 
         Append("a\n");
-        _ = watcher.Lines;
+        _ticks.BeginRound();
+        _ = watcher.Update(null);
+        _ticks.EndRound();
         Append("b\n");
-        string[] sameTick = [.. watcher.Lines];
-        _ticks.Advance();
+        bool again = watcher.Update(null);
+        string[] sameRound = [.. watcher.Lines];
+        _ticks.BeginRound();
+        _ = watcher.Update(null);
+        _ticks.EndRound();
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(sameTick, Is.EqualTo(["a"]));
+            Assert.That(again, Is.False);
+            Assert.That(sameRound, Is.EqualTo(["a"]));
             Assert.That(watcher.Lines, Is.EqualTo(["b"]));
+        }
+    }
+
+    // A new line is Current, the line before is Old and Changed is true also on the 1st update, because a line arrived.
+    [Test]
+    public void Update_ANewLine_SetsCurrentOldAndChanged()
+    {
+        File.WriteAllText(_path, "");
+        FileWatcher watcher = new(_path, _ticks);
+
+        Append("a\n");
+        bool first = watcher.Update(null);
+        Append("b\nc\n");
+        bool second = watcher.Update(null);
+        var afterLines = (watcher.Current, watcher.Old, watcher.Changed);
+        bool none = watcher.Update(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first, Is.True);
+            Assert.That(second, Is.True);
+            Assert.That(afterLines, Is.EqualTo(("c" as object, "a" as object, true)));
+            Assert.That(none, Is.False);
+            Assert.That((watcher.Current, watcher.Old, watcher.Changed), Is.EqualTo(("c" as object, "c" as object, false)));
+        }
+    }
+
+    // Reset clears both lines like LiveSplit does and keeps the position, so the old lines don't come back.
+    [Test]
+    public void Reset_AfterALine_ClearsBothAndKeepsThePosition()
+    {
+        File.WriteAllText(_path, "");
+        FileWatcher watcher = new(_path, _ticks);
+        Append("a\n");
+        _ = watcher.Update(null);
+
+        watcher.Reset();
+        var afterReset = (watcher.Current, watcher.Old);
+        bool changed = watcher.Update(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(afterReset, Is.EqualTo((null as object, null as object)));
+            Assert.That(changed, Is.False);
+            Assert.That(watcher.Lines, Is.Empty);
         }
     }
 
@@ -86,14 +136,13 @@ public sealed class FileWatcherTests
         FileWatcher watcher = new(_path, _ticks);
 
         Append("hal");
-        string[] half = [.. watcher.Lines];
-        _ticks.Advance();
+        string[] half = Read(watcher);
         Append("f\n");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(half, Is.Empty);
-            Assert.That(watcher.Lines, Is.EqualTo(["half"]));
+            Assert.That(Read(watcher), Is.EqualTo(["half"]));
         }
     }
 
@@ -106,11 +155,10 @@ public sealed class FileWatcherTests
         byte[] bytes = Encoding.UTF8.GetBytes("é\n");
 
         AppendBytes(bytes, 0, 1);
-        _ = watcher.Lines;
-        _ticks.Advance();
+        _ = watcher.Update(null);
         AppendBytes(bytes, 1, bytes.Length - 1);
 
-        Assert.That(watcher.Lines, Is.EqualTo(["é"]));
+        Assert.That(Read(watcher), Is.EqualTo(["é"]));
     }
 
     // A Windows game ends its lines with \r\n, which doesn't leave a \r on the line.
@@ -122,7 +170,7 @@ public sealed class FileWatcherTests
 
         Append("a\r\nb\n");
 
-        Assert.That(watcher.Lines, Is.EqualTo(["a", "b"]));
+        Assert.That(Read(watcher), Is.EqualTo(["a", "b"]));
     }
 
     // A game that starts a new log writes a shorter file, which the watcher reads from the top.
@@ -134,7 +182,7 @@ public sealed class FileWatcherTests
 
         File.WriteAllText(_path, "new\n");
 
-        Assert.That(watcher.Lines, Is.EqualTo(["new"]));
+        Assert.That(Read(watcher), Is.EqualTo(["new"]));
     }
 
     // A log that the game creates after the script started gets read from its 1st line.
@@ -142,12 +190,11 @@ public sealed class FileWatcherTests
     public void Lines_AFileCreatedLater_ReadsFromItsStart()
     {
         FileWatcher watcher = new(_path, _ticks);
-        _ = watcher.Lines;
-        _ticks.Advance();
+        _ = watcher.Update(null);
 
         File.WriteAllText(_path, "a\nb\n");
 
-        Assert.That(watcher.Lines, Is.EqualTo(["a", "b"]));
+        Assert.That(Read(watcher), Is.EqualTo(["a", "b"]));
     }
 
     // A game keeps its log open while it writes, with only read sharing.
@@ -161,7 +208,7 @@ public sealed class FileWatcherTests
         writer.Write(bytes, 0, bytes.Length);
         writer.Flush();
 
-        Assert.That(watcher.Lines, Is.EqualTo(["a"]));
+        Assert.That(Read(watcher), Is.EqualTo(["a"]));
     }
 
     // Some games start a new log with the 3 bytes of a UTF-8 byte order mark, which isn't part of the 1st line.
@@ -174,8 +221,8 @@ public sealed class FileWatcherTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(watcher.Lines, Is.EqualTo(["a"]));
-            Assert.That(watcher.Last, Is.EqualTo("a"));
+            Assert.That(Read(watcher), Is.EqualTo(["a"]));
+            Assert.That(watcher.Current, Is.EqualTo("a"));
         }
     }
 
@@ -186,11 +233,10 @@ public sealed class FileWatcherTests
         FileWatcher watcher = new(_path, _ticks);
 
         AppendBytes([0xEF], 0, 1);
-        _ = watcher.Lines;
-        _ticks.Advance();
+        _ = watcher.Update(null);
         AppendBytes([0xBB, 0xBF, (byte)'a', (byte)'\n'], 0, 4);
 
-        Assert.That(watcher.Lines, Is.EqualTo(["a"]));
+        Assert.That(Read(watcher), Is.EqualTo(["a"]));
     }
 
     // A file the game rewrites from the top gets its mark again, which the watcher skips like the 1st time.
@@ -202,7 +248,7 @@ public sealed class FileWatcherTests
 
         File.WriteAllText(_path, "new\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
-        Assert.That(watcher.Lines, Is.EqualTo(["new"]));
+        Assert.That(Read(watcher), Is.EqualTo(["new"]));
     }
 
     // A mark in the middle of the file is text the game wrote, so only the 1st char of the file gets skipped.
@@ -214,7 +260,7 @@ public sealed class FileWatcherTests
 
         AppendBytes([0xEF, 0xBB, 0xBF, (byte)'b', (byte)'\n'], 0, 5);
 
-        Assert.That(watcher.Lines, Is.EqualTo(["﻿b"]));
+        Assert.That(Read(watcher), Is.EqualTo(["﻿b"]));
     }
 
     // é is byte 4096 and 4097, so the read buffer of 4096 bytes ends between the 2 bytes of the char.
@@ -227,7 +273,7 @@ public sealed class FileWatcherTests
 
         Append(text + "\n");
 
-        Assert.That(watcher.Lines, Is.EqualTo([text]));
+        Assert.That(Read(watcher), Is.EqualTo([text]));
     }
 
     // The \r ends the 1st read and the \n starts the 2nd. The line still ends without the \r.
@@ -240,7 +286,7 @@ public sealed class FileWatcherTests
 
         Append(text + "\r\nb\n");
 
-        Assert.That(watcher.Lines, Is.EqualTo([text, "b"]));
+        Assert.That(Read(watcher), Is.EqualTo([text, "b"]));
     }
 
     // A line of 100,000 chars takes 25 reads that all add to 1 line.
@@ -253,7 +299,7 @@ public sealed class FileWatcherTests
 
         Append(text + "\nend\n");
 
-        Assert.That(watcher.Lines, Is.EqualTo([text, "end"]));
+        Assert.That(Read(watcher), Is.EqualTo([text, "end"]));
     }
 
     // 2 line breaks in a row are an empty line, which counts like any other line.
@@ -267,8 +313,8 @@ public sealed class FileWatcherTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(watcher.Lines, Is.EqualTo(["a", "", ""]));
-            Assert.That(watcher.Last, Is.Empty);
+            Assert.That(Read(watcher), Is.EqualTo(["a", "", ""]));
+            Assert.That(watcher.Current, Is.Empty);
         }
     }
 
@@ -280,14 +326,13 @@ public sealed class FileWatcherTests
         FileWatcher watcher = new(_path, _ticks);
 
         Append("hal");
-        string[] half = [.. watcher.Lines];
-        _ticks.Advance();
+        string[] half = Read(watcher);
         File.WriteAllText(_path, "new\n");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(half, Is.Empty);
-            Assert.That(watcher.Lines, Is.EqualTo(["new"]));
+            Assert.That(Read(watcher), Is.EqualTo(["new"]));
         }
     }
 
@@ -299,14 +344,13 @@ public sealed class FileWatcherTests
         FileWatcher watcher = new(_path, _ticks);
 
         File.Delete(_path);
-        string[] gone = [.. watcher.Lines];
-        _ticks.Advance();
+        string[] gone = Read(watcher);
         File.WriteAllText(_path, "new 1\nnew 2 is longer\n");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(gone, Is.Empty);
-            Assert.That(watcher.Lines, Is.EqualTo(["new 1", "new 2 is longer"]));
+            Assert.That(Read(watcher), Is.EqualTo(["new 1", "new 2 is longer"]));
         }
     }
 
@@ -323,33 +367,32 @@ public sealed class FileWatcherTests
             byte[] bytes = Encoding.UTF8.GetBytes("a\n");
             writer.Write(bytes, 0, bytes.Length);
             writer.Flush();
-            locked = [.. watcher.Lines];
+            locked = Read(watcher);
         }
-
-        _ticks.Advance();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(locked, Is.Empty);
-            Assert.That(watcher.Lines, Is.EqualTo(["a"]));
+            Assert.That(Read(watcher), Is.EqualTo(["a"]));
         }
     }
 
-    // Contains matches the exact chars of a line of this tick and returns false for it on the next tick.
+    // Contains matches the exact chars of a line of the latest update and returns false for it after the next update.
     [Test]
-    public void Contains_TextInALineOfThisTick_IsTrueOnlyThisTick()
+    public void Contains_TextInALineOfTheLatestUpdate_IsTrueUntilTheNextUpdate()
     {
         File.WriteAllText(_path, "");
         FileWatcher watcher = new(_path, _ticks);
 
         Append("level loaded: 2\n");
-        bool thisTick = watcher.Contains("loaded");
+        _ = watcher.Update(null);
+        bool latest = watcher.Contains("loaded");
         bool otherCase = watcher.Contains("Loaded");
-        _ticks.Advance();
+        _ = watcher.Update(null);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(thisTick, Is.True);
+            Assert.That(latest, Is.True);
             Assert.That(otherCase, Is.False);
             Assert.That(watcher.Contains("loaded"), Is.False);
         }
@@ -365,25 +408,32 @@ public sealed class FileWatcherTests
         FileWatcher watcher = new(_path, _ticks);
 
         AppDomain.MonitoringIsEnabled = true;
-        RunTicks(watcher, _ticks, 10);
+        RunTicks(watcher, 10);
         long allocated = long.MaxValue;
         for (int run = 0; run < 3; run++)
         {
             long before = AllocatedBytes();
-            RunTicks(watcher, _ticks, Iterations);
+            RunTicks(watcher, Iterations);
             allocated = Math.Min(allocated, AllocatedBytes() - before);
         }
 
         Assert.That(allocated, Is.LessThan(Iterations));
     }
 
-    private static void RunTicks(FileWatcher watcher, TickCounter ticks, int count)
+    private static void RunTicks(FileWatcher watcher, int count)
     {
         for (int i = 0; i < count; i++)
         {
-            ticks.Advance();
+            _ = watcher.Update(null);
             _ = watcher.Lines;
         }
+    }
+
+    private static string[] Read(FileWatcher watcher)
+    {
+        _ = watcher.Update(null);
+
+        return [.. watcher.Lines];
     }
 
     // Collect first, because the monitor only adds the allocations of a thread to the total at a collection.

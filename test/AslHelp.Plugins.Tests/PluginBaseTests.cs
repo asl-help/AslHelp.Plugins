@@ -3,6 +3,7 @@ using AslHelp.Memory.Remote;
 using AslHelp.Plugins.Members;
 using AslHelp.Plugins.Tests.Sample;
 using AslHelp.Plugins.Watching;
+using LiveSplit.ComponentUtil;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
@@ -130,8 +131,8 @@ public sealed class PluginBaseTests
         FakeEngine engine = new();
         AttachedEngine<object> attached = new(plugin, engine);
         plugin.Initialize();
-        FakeWatcherSource<int> source = new(1);
-        plugin.Watchers["hp"] = source;
+        plugin.Watchers["hp"] = new FakeWatcherSource<int>(1);
+        object watcher = plugin.Watchers["hp"];
         _ = attached.Surface;
 
         plugin.Update();
@@ -140,7 +141,7 @@ public sealed class PluginBaseTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(plugin.Watchers["hp"], Is.SameAs(source.Created[0]));
+            Assert.That(plugin.Watchers["hp"], Is.SameAs(watcher));
             Assert.That(engine.Attaches, Is.EqualTo(1));
         }
     }
@@ -244,21 +245,18 @@ public sealed class PluginBaseTests
         }
     }
 
-    // Load doesn't read a watcher and doesn't move the tick.
+    // Load doesn't read a watcher.
     [Test]
     public void Load_AfterInitialize_DoesNothing()
     {
-        FakePlugin plugin = new(new FakeScriptHost());
+        FakePlugin plugin = new(new FakeScriptHost { Game = CurrentProcess() });
         plugin.Initialize();
         FakeWatcherSource<int> source = new(1);
         plugin.Watchers["hp"] = source;
-        var watcher = source.Created[0];
-        _ = watcher.Current;
 
         plugin.Load();
-        _ = watcher.Current;
 
-        Assert.That(watcher.Reads, Is.EqualTo(1));
+        Assert.That(source.Created[0].Reads, Is.Zero);
     }
 
     // Process 0 is the idle process, which OpenProcess always refuses.
@@ -448,9 +446,8 @@ public sealed class PluginBaseTests
         AttachedEngine<object> attached = new(plugin, new FakeEngine());
         plugin.Initialize(new { logFiles = new[] { new { path = "run.log" } } });
         plugin.Settings.Add(new Dictionary<string, string> { ["boss"] = "Boss" });
-        FakeWatcherSource<int> source = new(1000);
-        plugin.Watchers["hp"] = source;
-        var watcher = source.Created[0];
+        plugin.Watchers["hp"] = new FakeWatcherSource<int>(1000);
+        var watcher = (MemoryWatcher)plugin.Watchers["hp"];
         Dictionary<string, object?> current = [];
         var watchers = plugin.Watchers;
 
@@ -470,7 +467,8 @@ public sealed class PluginBaseTests
         Assert.That(allocated, Is.LessThan(Iterations));
     }
 
-    // 8 real pointer watchers put the read path of AslHelp.Memory into the measured ticks.
+    // 8 real value watchers put the read path of AslHelp.Memory into the measured ticks. A DeepPointer reads through LiveSplit, which
+    // allocates the bytes of each read, so the watchers take an address.
     [Test]
     public void Update_WithPointerWatchersInTheSteadyState_AllocatesNothing()
     {
@@ -483,7 +481,7 @@ public sealed class PluginBaseTests
         {
             var block = blocks.AllocateZeroed(16);
             Marshal.WriteInt32(block, 8, i);
-            plugin.Watchers["value" + i] = plugin.Watch<int>(blocks.AllocatePointer(block), 8);
+            plugin.Watchers["value" + i] = plugin.Watch<int>(block + 8);
         }
 
         Dictionary<string, object?> current = [];
@@ -510,7 +508,7 @@ public sealed class PluginBaseTests
     {
         const int Iterations = 1_000_000;
 
-        FakePlugin plugin = new(new FakeScriptHost());
+        FakePlugin plugin = new(new FakeScriptHost { Game = CurrentProcess() });
         plugin.Initialize();
         dynamic root = new MemberChain(SampleObject.CreateWorld().Path);
         plugin.Watchers["health"] = root.Player.Health;
@@ -525,6 +523,37 @@ public sealed class PluginBaseTests
         {
             long before = AllocatedBytes();
             RunTicks(plugin, watchers, current, Iterations);
+            allocated = Math.Min(allocated, AllocatedBytes() - before);
+        }
+
+        plugin.Shutdown();
+
+        Assert.That(allocated, Is.LessThan(Iterations));
+    }
+
+    // A watcher without a name only builds its text for a log line, so a list of the script doesn't allocate in the steady state.
+    [Test]
+    public void UpdateAll_WithUnnamedWatchersInTheSteadyState_AllocatesNothing()
+    {
+        const int Iterations = 1_000_000;
+
+        using NativeBlocks blocks = new();
+        var game = CurrentProcess();
+        FakePlugin plugin = new(new FakeScriptHost { Game = game });
+        plugin.Initialize();
+        MemoryWatcherList watchers = [];
+        for (int i = 0; i < 8; i++)
+        {
+            watchers.Add(plugin.Watch<int>(blocks.Allocate(BitConverter.GetBytes(i))));
+        }
+
+        AppDomain.MonitoringIsEnabled = true;
+        RunTicks(watchers, game, 10);
+        long allocated = long.MaxValue;
+        for (int run = 0; run < 3; run++)
+        {
+            long before = AllocatedBytes();
+            RunTicks(watchers, game, Iterations);
             allocated = Math.Min(allocated, AllocatedBytes() - before);
         }
 
@@ -695,6 +724,14 @@ public sealed class PluginBaseTests
         }
     }
 
+    private static void RunTicks(MemoryWatcherList watchers, Process game, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            watchers.UpdateAll(game);
+        }
+    }
+
     private static bool CanOpen(Process process)
     {
         try
@@ -712,7 +749,7 @@ public sealed class PluginBaseTests
         FakePlugin plugin,
         AttachedEngine<object> attached,
         WatcherRegistry watchers,
-        FakeWatcher<int> watcher,
+        MemoryWatcher watcher,
         Dictionary<string, object?> current,
         int count)
     {
@@ -789,7 +826,7 @@ public sealed class PluginBaseTests
             }
             case "Watch":
             {
-                _ = plugin.Watch<int>(0);
+                _ = plugin.Watch<int>(IntPtr.Zero);
                 break;
             }
             case "WatchFile":

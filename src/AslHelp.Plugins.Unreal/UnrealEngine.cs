@@ -15,7 +15,7 @@ namespace AslHelp.Plugins.Unreal;
 /// <summary>
 ///     Attaches the Unreal engine library to the game process of the plugin with the profile document that fits the game.
 /// </summary>
-/// <param name="optionsPart">The options with the version, the configuration and the extra profile documents.</param>
+/// <param name="optionsPart">The options with the version, the configuration, the guess handling and the extra profile documents.</param>
 /// <param name="scriptFolder">Gets the full path of the folder of the script, which a relative profile path starts in.</param>
 /// <param name="log">Writes a line at a level to the log of the plugin.</param>
 internal sealed class UnrealEngine(
@@ -24,6 +24,7 @@ internal sealed class UnrealEngine(
     Action<LogLevel, object?> log) : IEngine<UnrealSurface>
 {
     private const string ConfigurationOption = "unreal.configuration";
+    private const string GuessOption = "unreal.guess";
 
     private ProfileCatalog<UnrealProfile>? _catalog;
     private string? _loggedReason;
@@ -71,20 +72,25 @@ internal sealed class UnrealEngine(
 
         var options = optionsPart.Value.Unreal;
 
-        // Parse the choice without a check, because Initialize already checked the value.
-        UnrealConfiguration? configuration = options.Configuration is { } name
-            ? Choice.Parse<UnrealConfiguration>(name, SR.OptionsOrigin, ConfigurationOption)
+        // Parse the choices without a check, because Initialize already checked the values.
+        UnrealConfiguration? configuration = options.Configuration is { } configurationName
+            ? Choice.Parse<UnrealConfiguration>(configurationName, SR.OptionsOrigin, ConfigurationOption)
             : null;
 
+        // Allow a guess by default, because a retail game on a patch that nobody measured usually fits the nearest document.
+        var guessHandling = options.Guess is { } guessName
+            ? Choice.Parse<ProfileGuessHandling>(guessName, SR.OptionsOrigin, GuessOption)
+            : ProfileGuessHandling.Allow;
+
         if (!UnrealTarget.Detect(memory, mainModule, options.Version, configuration).TryUnwrap(out var target, out error)
-            || !catalog.Select(target).TryUnwrap(out var selection, out error))
+            || !catalog.Select(target, guessHandling).TryUnwrap(out var selection, out error))
         {
             return error;
         }
 
         LogSelection(selection);
 
-        if (!UnrealGame.Attach(memory, mainModule, catalog, target).TryUnwrap(out var unrealGame, out error))
+        if (!UnrealGame.Attach(memory, mainModule, selection).TryUnwrap(out var unrealGame, out error))
         {
             return error;
         }

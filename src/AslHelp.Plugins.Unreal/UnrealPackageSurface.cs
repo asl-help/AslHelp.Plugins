@@ -29,7 +29,7 @@ public sealed class UnrealPackageSurface : DynamicMembers
     /// <summary>
     ///     Gets the address of the package.
     /// </summary>
-    public IntPtr Address => PluginMemory.ToIntPtr(_package.Address);
+    public IntPtr Address => (IntPtr)_package.Address;
 
     /// <summary>
     ///     Gets the name of the package, like <c>/Script/Engine</c>.

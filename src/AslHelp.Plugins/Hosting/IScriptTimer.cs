@@ -1,3 +1,5 @@
+using LiveSplit.Model;
+
 namespace AslHelp.Plugins.Hosting;
 
 /// <summary>
@@ -6,9 +8,9 @@ namespace AslHelp.Plugins.Hosting;
 internal interface IScriptTimer
 {
     /// <summary>
-    ///     Gets the phase of the timer, like <c>NotRunning</c> or <c>Running</c>.
+    ///     Gets the phase of the timer.
     /// </summary>
-    string Phase { get; }
+    TimerPhase Phase { get; }
 
     /// <summary>
     ///     Gets or sets the timing method the timer shows.

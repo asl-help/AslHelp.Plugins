@@ -1,4 +1,4 @@
-using AslHelp.Plugins.Hosting;
+using LiveSplit.Model;
 using NUnit.Framework;
 
 namespace AslHelp.Plugins.Tests;

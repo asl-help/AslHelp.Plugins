@@ -27,7 +27,7 @@ public sealed class UnrealClassSurface
     /// <summary>
     ///     Gets the address of the class.
     /// </summary>
-    public IntPtr Address => PluginMemory.ToIntPtr(_class.Address);
+    public IntPtr Address => (IntPtr)_class.Address;
 
     /// <summary>
     ///     Gets the name of the class, like <c>Actor</c>.

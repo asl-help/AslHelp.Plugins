@@ -7,6 +7,9 @@
     <SrcPath>$(RootPath)/src</SrcPath>
     <TestPath>$(RootPath)/test</TestPath>
 
+    <LibPath>$(RootPath)/lib</LibPath>
+    <LiveSplitPath>$(LibPath)/LiveSplit</LiveSplitPath>
+
     <ArtifactsPath>$(RootPath)/artifacts</ArtifactsPath>
     <_PackageProps>$(MSBuildProjectDirectory)/$(MSBuildProjectName).Package.props</_PackageProps>
   </PropertyGroup>
