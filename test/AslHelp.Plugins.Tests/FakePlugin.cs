@@ -1,3 +1,4 @@
+using AslHelp.Logging;
 using AslHelp.Plugins.Options;
 
 namespace AslHelp.Plugins.Tests;
@@ -21,4 +22,14 @@ internal sealed class FakePlugin : PluginBase
     ///     Gets the options of the fake engine.
     /// </summary>
     public OptionsPart<FakeEngineOptions> EngineOptions { get; }
+
+    /// <summary>
+    ///     Writes a value as 1 line at a level, like an engine plugin does through the protected <see cref="PluginBase.Log(LogLevel, object?)"/>.
+    /// </summary>
+    /// <param name="level">The level of the line.</param>
+    /// <param name="value">The value.</param>
+    public void LogAt(LogLevel level, object? value)
+    {
+        Log(level, value);
+    }
 }

@@ -33,6 +33,11 @@
     <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
   </ItemGroup>
 
+  <!-- Set the path here, because the ILRepack package reads it while its targets load. -->
+  <PropertyGroup>
+    <ILRepackTargetsFile>$(RootPath)/eng/MergePlugin.targets</ILRepackTargetsFile>
+  </PropertyGroup>
+
   <!-- Packaging. -->
   <PropertyGroup Condition="Exists('$(_PackageProps)')">
     <IsPackable>true</IsPackable>

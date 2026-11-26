@@ -1,5 +1,6 @@
 using AslHelp.Engines;
 using AslHelp.Memory.Watching;
+using AslHelp.Plugins.Logging;
 using System;
 using System.Collections.Generic;
 
@@ -13,6 +14,7 @@ namespace AslHelp.Plugins.Watching;
 /// </remarks>
 public sealed class WatcherRegistry
 {
+    private readonly Dictionary<string, WatcherCheck> _checks = [with(StringComparer.Ordinal)];
     private readonly ITickCounter _ticks;
     private readonly Dictionary<string, WatcherValue> _values = [with(StringComparer.Ordinal)];
 
@@ -31,6 +33,7 @@ public sealed class WatcherRegistry
     /// <remarks>
     ///     Setting takes a <see cref="Watcher"/> as it is and creates the watcher of an <see cref="IWatcherSource"/>
     ///     with the ticks of the plugin. Setting a name again replaces its watcher.
+    ///     <see cref="PluginBase.Update"/> checks the latest read of the watcher of a source and logs why it failed, once per reason.
     /// </remarks>
     /// <param name="name">The name, which is also the member of <c>current</c> that <see cref="MapTo"/> writes.</param>
     /// <returns>
@@ -71,6 +74,15 @@ public sealed class WatcherRegistry
             };
 
             _values[name] = WatcherValue.Create(watcher);
+
+            if (value is IWatcherSource)
+            {
+                _checks[name] = new WatcherCheck(name, watcher);
+            }
+            else
+            {
+                _ = _checks.Remove(name);
+            }
         }
     }
 
@@ -99,10 +111,23 @@ public sealed class WatcherRegistry
     }
 
     /// <summary>
+    ///     Checks the watcher of every source and logs why it fails.
+    /// </summary>
+    /// <param name="log">The log of the plugin.</param>
+    internal void Check(PluginLog log)
+    {
+        foreach (var check in _checks.Values)
+        {
+            check.Check(log);
+        }
+    }
+
+    /// <summary>
     ///     Removes every watcher.
     /// </summary>
     internal void Clear()
     {
+        _checks.Clear();
         _values.Clear();
     }
 }

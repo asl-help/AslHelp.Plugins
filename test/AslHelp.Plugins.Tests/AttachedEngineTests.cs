@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 
@@ -19,7 +20,7 @@ public sealed class AttachedEngineTests
         _processes.Clear();
     }
 
-    // The engine attaches once per process and gets the game of the script and an open memory.
+    // The engine attaches once per process and gets an open memory and the executable of the game.
     [Test]
     public void Surface_FirstUse_AttachesOnce()
     {
@@ -38,8 +39,8 @@ public sealed class AttachedEngineTests
             Assert.That(engine.Attaches, Is.EqualTo(1));
             Assert.That(second, Is.SameAs(first));
             Assert.That(third, Is.SameAs(first));
-            Assert.That(engine.Game, Is.SameAs(host.Game));
-            Assert.That(engine.Memory?.Layout.PointerSize, Is.EqualTo(System.IntPtr.Size));
+            Assert.That(engine.MainModule?.Name, Is.EqualTo(host.Game!.MainModule.ModuleName).IgnoreCase);
+            Assert.That(engine.Memory?.Layout.PointerSize, Is.EqualTo(IntPtr.Size));
         }
     }
 
@@ -59,19 +60,29 @@ public sealed class AttachedEngineTests
         }
     }
 
-    // init {} runs again while it throws, so the next use tries the attach again.
+    // init {} runs again on every tick while it throws, so the 63 uses after a failure throw the kept message without an attach.
     [Test]
-    public void Surface_AttachFails_ThrowsItsMessageAndTriesAgain()
+    public void Surface_AttachFails_ThrowsItsMessageAndTriesAgain64UsesLater()
     {
         FakePlugin plugin = new(new FakeScriptHost { Game = CurrentProcess() });
         FakeEngine engine = new() { Error = new FakeError("The table isn't there yet.") };
         AttachedEngine<object> attached = new(plugin, engine);
         plugin.Initialize();
 
+        List<string> messages = [];
+        for (int i = 0; i < 64; i++)
+        {
+            messages.Add(Assert.Throws<InvalidOperationException>(() => _ = attached.Surface)!.Message);
+        }
+
+        int attachesBefore = engine.Attaches;
+        var surface = attached.Surface;
+
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(() => attached.Surface, Throws.InvalidOperationException.With.Message.EqualTo("The table isn't there yet."));
-            Assert.That(attached.Surface, Is.Not.Null);
+            Assert.That(messages, Is.All.EqualTo("The table isn't there yet."));
+            Assert.That(attachesBefore, Is.EqualTo(1));
+            Assert.That(surface, Is.Not.Null);
             Assert.That(engine.Attaches, Is.EqualTo(2));
         }
     }
@@ -147,13 +158,20 @@ public sealed class AttachedEngineTests
 
         host.Game = CurrentProcess();
         engine.Error = new FakeError("The table isn't there yet.");
+        var failed = Assert.Throws<InvalidOperationException>(() => _ = attached.Surface);
+        for (int i = 0; i < 63; i++)
+        {
+            _ = Assert.Throws<InvalidOperationException>(() => _ = attached.Surface);
+        }
+
+        var second = attached.Surface;
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(() => attached.Surface, Throws.InvalidOperationException.With.Message.EqualTo("The table isn't there yet."));
-            Assert.That(attached.Surface, Is.Not.SameAs(first));
+            Assert.That(failed?.Message, Is.EqualTo("The table isn't there yet."));
+            Assert.That(second, Is.Not.SameAs(first));
             Assert.That(engine.Attaches, Is.EqualTo(3));
-            Assert.That(engine.Game, Is.SameAs(host.Game));
+            Assert.That(engine.Memory, Is.SameAs(plugin.Memory.Remote));
         }
     }
 

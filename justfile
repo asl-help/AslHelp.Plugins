@@ -8,9 +8,9 @@ default:
 build:
     dotnet build
 
-# Run every test.
+# Run every test, 1 test project at a time, because the LiveSplit and player tests start processes.
 test:
-    dotnet test
+    dotnet test -m:1
 
 # Format every file in place.
 format:
@@ -24,4 +24,4 @@ encoding:
 check: encoding
     dotnet format --severity info --verify-no-changes
     dotnet build --no-incremental
-    dotnet test --no-build
+    dotnet test --no-build -m:1

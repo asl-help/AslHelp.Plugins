@@ -1,6 +1,4 @@
-using AslHelp.Memory.Remote;
 using System;
-using System.Diagnostics.CodeAnalysis;
 
 namespace AslHelp.Plugins;
 
@@ -14,10 +12,15 @@ namespace AslHelp.Plugins;
 public sealed class AttachedEngine<TSurface>
     where TSurface : class
 {
+    // Try a failed attach again 64 uses later, so a game that doesn't fit doesn't get its executable scanned on every init {}.
+    private const int RetryInterval = 64;
+
     private readonly IEngine<TSurface> _engine;
     private readonly PluginBase _plugin;
 
-    private RemoteProcessMemory? _memory;
+    private ResultError? _error;
+    private PluginMemory? _memory;
+    private int _skips;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="AttachedEngine{TSurface}"/> class.
@@ -41,33 +44,47 @@ public sealed class AttachedEngine<TSurface>
     /// </summary>
     /// <remarks>
     ///     Attaches on the 1st use and returns the same surface until the game process changes.
-    ///     A failed attach throws and the next use tries again, so <c>init {}</c> runs again until the game is ready.
+    ///     A failed attach throws. The plugin tries again 64 uses later and throws the same message until then, so
+    ///     <c>init {}</c> runs again until the game is ready. A new game process tries at once.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    ///     The plugin isn't initialized or is shut down, LiveSplit isn't connected to a game, the game process doesn't open or
-    ///     the attach fails.
+    ///     The plugin isn't initialized or is shut down, LiveSplit isn't connected to a game, the game process doesn't open,
+    ///     Windows didn't list its modules or the attach fails.
     /// </exception>
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "PluginBase disposes the memory.")]
     public TSurface Surface
     {
         get
         {
-            if (!_plugin.Connect(out var game).TryUnwrap(out var memory, out var error))
+            if (!_plugin.Connect().TryUnwrap(out var memory, out var error))
             {
                 throw new InvalidOperationException(error.Message);
             }
 
             if (ReferenceEquals(memory, _memory))
             {
-                return field!;
+                if (_error is null)
+                {
+                    return field!;
+                }
+
+                if (_skips > 0)
+                {
+                    _skips--;
+                    throw new InvalidOperationException(_error.Message);
+                }
             }
 
-            if (!_engine.Attach(game!, memory).TryUnwrap(out var surface, out error))
+            var mainModule = memory.MainModule.Module;
+            _memory = memory;
+
+            if (!_engine.Attach(memory.Remote, mainModule).TryUnwrap(out var surface, out error))
             {
+                _error = error;
+                _skips = RetryInterval - 1;
                 throw new InvalidOperationException(error.Message);
             }
 
-            _memory = memory;
+            _error = null;
             field = surface;
 
             return surface;

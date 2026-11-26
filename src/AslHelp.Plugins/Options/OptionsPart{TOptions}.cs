@@ -38,8 +38,8 @@ public sealed class OptionsPart<TOptions> : IOptionsPart
 
     object IOptionsPart.Bind(JsonElement root, string subject, string[] otherKeys)
     {
-        var options = OptionsBinder.Bind<TOptions>(root, otherKeys) ?? new();
-        OptionsValidator.CheckValues(options, subject);
+        var options = OptionsBinder.Deserialize<TOptions>(root, otherKeys) ?? new();
+        OptionsValidator.ValidateValues(options, subject);
 
         return options;
     }

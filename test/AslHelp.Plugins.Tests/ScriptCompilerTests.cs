@@ -1,3 +1,5 @@
+using AslHelp.Plugins.Members;
+using AslHelp.Plugins.Tests.Sample;
 using Microsoft.CSharp;
 using Microsoft.CSharp.RuntimeBinder;
 using NUnit.Framework;
@@ -187,6 +189,31 @@ public sealed class ScriptCompilerTests
             """);
 
         Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("1,first,64,True,True,0"));
+    }
+
+    // Members, an index, a key, Count, the registry and a struct member of current bind under C# 5.
+    [Test]
+    public void Script_CompiledAsCSharp5_WatchesChains()
+    {
+        Vars["Root"] = new MemberChain(SampleObject.CreateWorld().Path);
+        var run = Compile("""
+            public static object Run(dynamic plugin, dynamic vars)
+            {
+                plugin.Initialize();
+                var player = vars.Root.Player;
+                plugin.Watchers["health"] = player.Health;
+                plugin.Watchers["sword"] = player.Items[0];
+                plugin.Watchers["two"] = player.Stats["two"];
+                plugin.Watchers["items"] = player.Items.Count;
+                plugin.Watchers["pos"] = player.Position;
+                dynamic current = new System.Dynamic.ExpandoObject();
+                plugin.Update();
+                plugin.Watchers.MapTo(current);
+                return current.health + "," + current.sword + "," + current.two + "," + current.items + "," + current.pos.X + "," + current.pos;
+            }
+            """);
+
+        Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("100,sword,2,2,1,Vector(X: 1, Y: 2, Z: 3)"));
     }
 
     // A ulong doesn't fit any location form, so an absolute address passed as a number fails to bind.

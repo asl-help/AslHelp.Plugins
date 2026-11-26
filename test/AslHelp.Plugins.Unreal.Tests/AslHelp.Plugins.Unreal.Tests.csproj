@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net4.8.1</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(SrcPath)/AslHelp.Plugins.Unreal/AslHelp.Plugins.Unreal.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AslHelp.Engines" />
+    <PackageReference Include="AslHelp.Engines.Unreal" />
+    <PackageReference Include="AslHelp.Memory" />
+    <PackageReference Include="AslHelp.Memory.Remote" />
+    <PackageReference Include="AslHelp.Shared" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit.Analyzers" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+
+  <!-- Share the fakes and the LiveSplit helper of the base tests. -->
+  <ItemGroup>
+    <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/FakeScriptHost.cs" Link="FakeScriptHost.cs" />
+    <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/FakeScriptTimer.cs" Link="FakeScriptTimer.cs" />
+    <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/LiveSplitFolder.cs" Link="LiveSplitFolder.cs" />
+    <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/TraceRecorder.cs" Link="TraceRecorder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(RootPath)/schemas/unreal-plugin-options.schema.json"
+          Link="unreal-plugin-options.schema.json"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Update="profile.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Copy the merged plugin into merged/, because the project reference puts the unmerged asl-help-unreal.dll at the top. -->
+  <ItemGroup>
+    <None Include="$(PluginsPath)/asl-help-unreal.dll" Link="merged/asl-help-unreal.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PluginsPath)/asl-help-unreal.pdb" Link="merged/asl-help-unreal.pdb" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

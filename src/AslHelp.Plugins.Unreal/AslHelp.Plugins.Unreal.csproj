@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>asl-help-unreal</AssemblyName>
+    <MergePlugin>true</MergePlugin>
+    <TargetFramework>net4.8.1</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(SrcPath)/AslHelp.Plugins/AslHelp.Plugins.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AslHelp.Engines" />
+    <PackageReference Include="AslHelp.Engines.Unreal" />
+    <PackageReference Include="AslHelp.Memory" />
+    <PackageReference Include="AslHelp.Memory.Remote" />
+    <PackageReference Include="AslHelp.Shared" />
+  </ItemGroup>
+
+</Project>

@@ -28,16 +28,13 @@ public sealed partial class PluginMemory
         Remote = remote;
     }
 
-    // Take the 1st module, because Windows always lists the executable 1st.
     /// <summary>
     ///     Gets the executable of the game process.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     ///     Windows didn't list the modules of the game process or the game process changed.
     /// </exception>
-    public PluginModule MainModule => field ??= ListModules() is { Count: > 0 } modules
-        ? new(modules[0])
-        : throw new InvalidOperationException(SR.MainModuleNotListed);
+    public PluginModule MainModule => field ??= new(Unwrap(Remote.GetMainModule()));
 
     /// <summary>
     ///     Gets the opened memory of the game process, which engines and the watchers of the plugin read.
@@ -553,11 +550,14 @@ public sealed partial class PluginMemory
     /// <summary>
     ///     Converts an address of the memory to an address of a script.
     /// </summary>
+    /// <remarks>
+    ///     An engine plugin gives an address to a script as an <see cref="IntPtr"/>, like the address of a class.
+    /// </remarks>
     /// <param name="address">The address.</param>
     /// <returns>
     ///     The address.
     /// </returns>
-    internal static IntPtr ToIntPtr(Address address)
+    public static IntPtr ToIntPtr(Address address)
     {
         return unchecked((nint)address.Value);
     }

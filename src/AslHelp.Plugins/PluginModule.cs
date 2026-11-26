@@ -15,9 +15,9 @@ public sealed class PluginModule
     internal PluginModule(MemoryModule module)
     {
         Base = PluginMemory.ToIntPtr(module.Range.Start);
+        Module = module;
         Name = module.Name;
         Path = module.Path;
-        Range = module.Range;
         Size = (int)module.Range.Size;
     }
 
@@ -25,6 +25,11 @@ public sealed class PluginModule
     ///     Gets the address the module starts at.
     /// </summary>
     public IntPtr Base { get; }
+
+    /// <summary>
+    ///     Gets the module that the memory lists, which an engine attaches to.
+    /// </summary>
+    internal MemoryModule Module { get; }
 
     /// <summary>
     ///     Gets the file name of the module, like <c>game.exe</c>.
@@ -39,7 +44,7 @@ public sealed class PluginModule
     /// <summary>
     ///     Gets the address range of the module in memory.
     /// </summary>
-    internal MemoryRange Range { get; }
+    internal MemoryRange Range => Module.Range;
 
     /// <summary>
     ///     Gets the size of the module in memory, like <c>ModuleMemorySize</c> in LiveSplit.

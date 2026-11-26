@@ -46,7 +46,7 @@ internal sealed class OptionsParts
     /// </exception>
     public void Add(IOptionsPart part)
     {
-        foreach (var member in OptionsContract.Members(part.OptionsType))
+        foreach (var member in OptionsContract.GetMembers(part.OptionsType))
         {
             if (PartOf(member.Key) is { } other)
             {
@@ -153,11 +153,11 @@ internal sealed class OptionsParts
     /// </exception>
     public string RenderSchema()
     {
-        var schema = OptionsSchemaExporter.Export(_parts[0].OptionsType, SR.OptionsSchemaTitle, colonKeys: false);
+        var schema = OptionsSchemaExporter.Export(_parts[0].OptionsType, SR.OptionsSchemaTitle, allowColonKeys: false);
 
         foreach (var part in _parts.Skip(1))
         {
-            Merge(schema, OptionsSchemaExporter.Export(part.OptionsType, SR.OptionsSchemaTitle, colonKeys: false), part.OptionsType);
+            Merge(schema, OptionsSchemaExporter.Export(part.OptionsType, SR.OptionsSchemaTitle, allowColonKeys: false), part.OptionsType);
         }
 
         return schema.ToJsonString(_schemaOptions) + "\n";
@@ -248,11 +248,11 @@ internal sealed class OptionsParts
 
     private static IEnumerable<string> KeysOf(IOptionsPart part)
     {
-        return OptionsContract.Members(part.OptionsType).Select(static member => member.Key);
+        return OptionsContract.GetMembers(part.OptionsType).Select(static member => member.Key);
     }
 
     private IOptionsPart? PartOf(string key)
     {
-        return _parts.Find(part => OptionsContract.TryMember(part.OptionsType, key) is not null);
+        return _parts.Find(part => OptionsContract.TryGetMember(part.OptionsType, key, out _));
     }
 }

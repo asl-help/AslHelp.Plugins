@@ -5,22 +5,19 @@ using System.CodeDom.Compiler;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Security;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
-using System.Xml.Linq;
 
 namespace AslHelp.Plugins.Tests;
 
 public sealed class LiveSplitTests
 {
-    // Set PLUGINS_LIVESPLIT to the folder of a Debug build of LiveSplit with LiveSplit.exe in it.
-    private const string LiveSplitVariable = "PLUGINS_LIVESPLIT";
-
     // The 2nd script writes this line to its log file in startup {}.
     private const string LogLine = "[info] [Live] startup: done";
+
+    // The script writes this line on its 1st update with the values of the chains of the made-up engine.
+    private const string SampleLine = "sample: health 100, x 1, items 2, sword sword, two 2";
 
     // The script writes this line once LiveSplit connected to the game a 2nd time.
     private const string SecondInitLine = "update: inits 2, magic 23117";
@@ -43,14 +40,6 @@ public sealed class LiveSplitTests
     // The 2nd script writes this line in init {} after it started and reset the timer.
     private const string TimerLine = "timer: NotRunning, Running, NotRunning";
 
-    private static readonly string[] _jsonAssemblies =
-    [
-        "Microsoft.Bcl.AsyncInterfaces",
-        "System.IO.Pipelines",
-        "System.Text.Encodings.Web",
-        "System.Text.Json",
-    ];
-
     private static readonly TimeSpan _pollInterval = TimeSpan.FromMilliseconds(250);
 
     // Wait 5 minutes, because the 1st compile of a script took 27 s on a busy machine and a run compiles 3 scripts.
@@ -67,16 +56,12 @@ public sealed class LiveSplitTests
     [OneTimeSetUp]
     public void OneTimeSetUp()
     {
-        string? liveSplit = Environment.GetEnvironmentVariable(LiveSplitVariable);
-        Assume.That(
-            liveSplit is not null && File.Exists(Path.Combine(liveSplit, "LiveSplit.exe")),
-            $"Set {LiveSplitVariable} to the folder of a Debug build of LiveSplit to run these tests.");
+        string liveSplit = LiveSplitFolder.BuildFolder();
 
         _folder = Path.Combine(Path.GetTempPath(), "AslHelp.Plugins.Tests", Guid.NewGuid().ToString("N"));
         string copy = Path.Combine(_folder, "LiveSplit");
-        CopyFolder(liveSplit!, copy);
+        LiveSplitFolder.Copy(liveSplit, copy);
         CopyPlugin(copy);
-        UpdateJsonAssemblies(copy);
 
         string resultPath = Path.Combine(_folder, "result.txt");
         string scriptPath = Path.Combine(_folder, "script.asl");
@@ -100,18 +85,13 @@ public sealed class LiveSplitTests
         File.WriteAllText(Path.Combine(targetFolder, "target.jsonc"), TargetOptions(HashOf(targetPath)));
 
         string layoutPath = Path.Combine(_folder, "layout.lsl");
-        File.WriteAllText(layoutPath, Layout(scriptPath, liveScriptPath, targetScriptPath));
+        File.WriteAllText(layoutPath, LiveSplitFolder.Layout(scriptPath, liveScriptPath, targetScriptPath));
 
         using var target = StartTarget(targetPath, rootPath);
 
         try
         {
-            ProcessStartInfo startInfo = new(Path.Combine(copy, "LiveSplit.exe"), $"-l \"{layoutPath}\"")
-            {
-                UseShellExecute = false,
-                WorkingDirectory = copy,
-            };
-            using var process = Process.Start(startInfo)!;
+            using var process = LiveSplitFolder.Start(copy, layoutPath);
 
             try
             {
@@ -120,12 +100,12 @@ public sealed class LiveSplitTests
             finally
             {
                 _exited = process.HasExited;
-                Stop(process);
+                LiveSplitFolder.Stop(process);
             }
         }
         finally
         {
-            Stop(target);
+            LiveSplitFolder.Stop(target);
         }
     }
 
@@ -143,6 +123,13 @@ public sealed class LiveSplitTests
     public void Script_LoadsThePlugin_MapsAWatcherIntoCurrent()
     {
         Assert.That(_lines, Does.Contain("update: inits 1, magic 23117"), Describe);
+    }
+
+    // The made-up engine only uses public types of the base and of AslHelp.Engines. Its chains go through the registry into current.
+    [Test]
+    public void Script_WatchesASampleChain_MapsItsValueIntoCurrent()
+    {
+        Assert.That(_lines, Does.Contain(SampleLine), Describe);
     }
 
     // The plugin finds the action on the stack of the real LiveSplit.
@@ -241,10 +228,10 @@ public sealed class LiveSplitTests
 
         while (true)
         {
-            _lines = ReadLines(resultPath);
-            _liveLines = ReadLines(liveResultPath);
-            _logLines = ReadLines(logPath);
-            _targetLines = ReadLines(targetLogPath);
+            _lines = LiveSplitFolder.ReadLines(resultPath);
+            _liveLines = LiveSplitFolder.ReadLines(liveResultPath);
+            _logLines = LiveSplitFolder.ReadLines(logPath);
+            _targetLines = LiveSplitFolder.ReadLines(targetLogPath);
 
             bool done = _lines.Contains(StartLine)
                 && _liveLines.Contains(TimerLine)
@@ -284,22 +271,11 @@ public sealed class LiveSplitTests
 
         if (!SpinWait.SpinUntil(() => File.Exists(rootPath), _timeout))
         {
-            Stop(target);
+            LiveSplitFolder.Stop(target);
             Assert.Fail($"{TargetName} didn't write {rootPath}.");
         }
 
         return target;
-    }
-
-    // Skip the kill of a process that already exited, because Kill throws for it on .NET Framework.
-    private static void Stop(Process process)
-    {
-        if (!process.HasExited)
-        {
-            process.Kill();
-        }
-
-        process.WaitForExit();
     }
 
     private static string HashOf(string path)
@@ -308,20 +284,6 @@ public sealed class LiveSplitTests
         using var sha256 = SHA256.Create();
 
         return string.Concat(sha256.ComputeHash(stream).Select(static part => part.ToString("x2", null)));
-    }
-
-    // Share the write, because a script or a log file appends to the file while the test reads it.
-    private static string[] ReadLines(string path)
-    {
-        if (!File.Exists(path))
-        {
-            return [];
-        }
-
-        using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using StreamReader reader = new(stream);
-
-        return reader.ReadToEnd().Split(["\r\n"], StringSplitOptions.RemoveEmptyEntries);
     }
 
     // Copy the test assembly as the plugin file and every assembly LiveSplit doesn't ship next to LiveSplit.exe.
@@ -337,60 +299,6 @@ public sealed class LiveSplitTests
             {
                 File.Copy(file, target);
             }
-        }
-    }
-
-    // Replace the System.Text.Json assemblies of LiveSplit with the newer ones of the tests and point the redirects at them,
-    // because the plugin references a newer patch than LiveSplit ships and the redirect of LiveSplit stops at its own version.
-    private static void UpdateJsonAssemblies(string liveSplit)
-    {
-        XNamespace binding = "urn:schemas-microsoft-com:asm.v1";
-        string tests = TestContext.CurrentContext.TestDirectory;
-        string configPath = Path.Combine(liveSplit, "LiveSplit.exe.config");
-        var config = XDocument.Load(configPath);
-        var assemblyBinding = config.Descendants(binding + "assemblyBinding").First();
-
-        foreach (string name in _jsonAssemblies)
-        {
-            string target = Path.Combine(liveSplit, name + ".dll");
-            File.Copy(Path.Combine(tests, name + ".dll"), target, overwrite: true);
-
-            var assemblyName = AssemblyName.GetAssemblyName(target);
-            string version = assemblyName.Version.ToString();
-            string token = string.Concat(assemblyName.GetPublicKeyToken().Select(static part => part.ToString("x2", null)));
-
-            config.Descendants(binding + "dependentAssembly")
-                .Where(dependent => (string?)dependent.Element(binding + "assemblyIdentity")?.Attribute("name") == name)
-                .Remove();
-
-            assemblyBinding.Add(new XElement(
-                binding + "dependentAssembly",
-                new XElement(
-                    binding + "assemblyIdentity",
-                    new XAttribute("name", name),
-                    new XAttribute("publicKeyToken", token),
-                    new XAttribute("culture", "neutral")),
-                new XElement(
-                    binding + "bindingRedirect",
-                    new XAttribute("oldVersion", "0.0.0.0-" + version),
-                    new XAttribute("newVersion", version))));
-        }
-
-        config.Save(configPath);
-    }
-
-    private static void CopyFolder(string source, string target)
-    {
-        Directory.CreateDirectory(target);
-
-        foreach (string file in Directory.GetFiles(source))
-        {
-            File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
-        }
-
-        foreach (string folder in Directory.GetDirectories(source))
-        {
-            CopyFolder(folder, Path.Combine(target, Path.GetFileName(folder)));
         }
     }
 
@@ -431,6 +339,12 @@ public sealed class LiveSplitTests
                 }
 
                 vars.Helper.Watchers["magic"] = vars.Helper.Magic;
+                var player = vars.Helper.Sample.GetRoot().Player;
+                vars.Helper.Watchers["health"] = player.Health;
+                vars.Helper.Watchers["pos"] = player.Position;
+                vars.Helper.Watchers["items"] = player.Items.Count;
+                vars.Helper.Watchers["sword"] = vars.Helper.Sample.GetGroup().Player.Items[0];
+                vars.Helper.Watchers["two"] = player.Stats["two"];
                 vars.Helper.Load();
             }
 
@@ -444,6 +358,10 @@ public sealed class LiveSplitTests
 
                 vars.Helper.Watchers.MapTo(current);
                 File.AppendAllText(@"{{resultPath}}", "update: inits " + vars.Inits + ", magic " + current.magic + "\r\n");
+                File.AppendAllText(
+                    @"{{resultPath}}",
+                    "sample: health " + current.health + ", x " + current.pos.X + ", items " + current.items
+                        + ", sword " + current.sword + ", two " + current.two + "\r\n");
 
                 if (vars.Inits == 1)
                 {
@@ -641,45 +559,6 @@ public sealed class LiveSplitTests
                     "1.0": { "hash": "{{hash}}" },
                 },
             }
-            """;
-    }
-
-    private static string Layout(string scriptPath, string liveScriptPath, string targetScriptPath)
-    {
-        return $"""
-            <?xml version="1.0" encoding="UTF-8"?>
-            <Layout version="1.6.1">
-              <Mode>Vertical</Mode>
-              <X>100</X>
-              <Y>100</Y>
-              <VerticalWidth>300</VerticalWidth>
-              <VerticalHeight>200</VerticalHeight>
-              <HorizontalWidth>-1</HorizontalWidth>
-              <HorizontalHeight>-1</HorizontalHeight>
-              <Settings />
-              <Components>
-                {Component(scriptPath)}
-                {Component(liveScriptPath)}
-                {Component(targetScriptPath)}
-              </Components>
-            </Layout>
-            """;
-    }
-
-    private static string Component(string scriptPath)
-    {
-        return $"""
-            <Component>
-              <Path>LiveSplit.ScriptableAutoSplit.dll</Path>
-              <Settings>
-                <Version>1.5</Version>
-                <ScriptPath>{SecurityElement.Escape(scriptPath)}</ScriptPath>
-                <Start>True</Start>
-                <Reset>True</Reset>
-                <Split>True</Split>
-                <CustomSettings />
-              </Settings>
-            </Component>
             """;
     }
 }

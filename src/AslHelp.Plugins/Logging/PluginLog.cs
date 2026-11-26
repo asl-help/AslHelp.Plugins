@@ -31,7 +31,7 @@ internal sealed class PluginLog : IDisposable
         _level = level;
         _scriptFolder = scriptFolder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
 
-        _logger.Add(new TraceSink(level));
+        _logger.AddSink(new TraceSink(level));
         GameName = gameName;
     }
 
@@ -93,7 +93,7 @@ internal sealed class PluginLog : IDisposable
             _ = Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
             new FileStream(fullPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite).Dispose();
 
-            _logger.Add(new FileSink(fullPath, fileLevel, maxLines, linesToErase));
+            _logger.AddSink(new FileSink(fullPath, fileLevel, maxLines, linesToErase));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -172,7 +172,7 @@ internal sealed class PluginLog : IDisposable
         }
         catch (JsonException)
         {
-            return LogFileError.InvalidLevel(level, string.Join(", ", Choice.Spellings<LogLevel>().Concat(Choice.Aliases<LogLevel>())));
+            return LogFileError.InvalidLevel(level, string.Join(", ", Choice.GetNames<LogLevel>().Concat(Choice.GetAliases<LogLevel>())));
         }
     }
 }

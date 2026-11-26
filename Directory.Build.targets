@@ -5,4 +5,14 @@
     <EmbeddedResource Update="**/*.resx" EmitFormatMethods="true" />
   </ItemGroup>
 
+  <!-- Write the merged plugins to 1 folder per configuration. The tests read them from there too. -->
+  <PropertyGroup>
+    <PluginsPath>$(ArtifactsPath)/plugins/$(Configuration.ToLowerInvariant())</PluginsPath>
+  </PropertyGroup>
+
+  <!-- A plugin project sets MergePlugin to get 1 dll that a script loads from bytes. The package imports eng/MergePlugin.targets. -->
+  <ItemGroup Condition="'$(MergePlugin)' == 'true'">
+    <PackageReference Include="ILRepack.Lib.MSBuild.Task" PrivateAssets="all" />
+  </ItemGroup>
+
 </Project>

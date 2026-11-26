@@ -1,3 +1,4 @@
+using AslHelp.Logging;
 using AslHelp.Plugins.Logging;
 using NUnit.Framework;
 using System;
@@ -67,6 +68,25 @@ public sealed class PluginBaseLogTests
         _plugin.Log("hp: 5");
 
         Assert.That(_trace!.Lines, Has.Count.EqualTo(written ? 1 : 0));
+    }
+
+    // An engine plugin writes a warning through the protected Log, so it reaches the trace and the log file at that level.
+    [Test]
+    public void Log_WithALevel_WritesTheLineAtThatLevel()
+    {
+        _plugin!.Initialize(new { logLevel = "warning", logFiles = new[] { new { path = "run.log" } } });
+
+        _plugin.LogAt(LogLevel.Information, "hidden");
+        _plugin.LogAt(LogLevel.Warning, "engine warning: guessed");
+        _plugin.Shutdown();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_trace!.Lines, Is.EqualTo([(TraceEventType.Warning, "[warn] [Game] engine warning: guessed")]));
+            Assert.That(
+                File.ReadAllText(Path.Combine(_folder, "scripts", "run.log")),
+                Does.Contain("[warn] [Game] engine warning: guessed").And.Not.Contain("hidden"));
+        }
     }
 
     // off silences the trace sink.
@@ -280,6 +300,20 @@ public sealed class PluginBaseLogTests
         }
     }
 
+    // The event log listener of a Debug LiveSplit throws on warnings, because the build doesn't register the event source.
+    // The warning still reaches the log file and the call doesn't throw.
+    [Test]
+    public void WatchFile_WithATraceListenerThatThrowsOnWarnings_WritesTheWarningToTheFile()
+    {
+        _plugin!.Initialize(new { logFiles = new[] { new { path = "run.log" } } });
+        using ThrowingListener listener = new();
+
+        _plugin.WatchFile("missing.log");
+        _plugin.Shutdown();
+
+        Assert.That(File.ReadAllText(Path.Combine(_folder, "scripts", "run.log")), Does.Contain("[warn] [Game] file missing: "));
+    }
+
     // The lines of an earlier script load count toward maxLines.
     [Test]
     public void LogToFile_OverAnOlderFile_CountsItsLines()
@@ -441,5 +475,37 @@ public sealed class PluginBaseLogTests
         _plugin.Shutdown();
 
         Assert.That(() => File.Delete(path), Throws.Nothing);
+    }
+}
+
+// Throw on warnings and errors like the EventLogTraceListener of LiveSplit when the event source isn't registered.
+file sealed class ThrowingListener : TraceListener
+{
+    public ThrowingListener()
+    {
+        Filter = new EventTypeFilter(SourceLevels.Warning);
+        Trace.Listeners.Add(this);
+    }
+
+    public override void TraceEvent(TraceEventCache? eventCache, string source, TraceEventType eventType, int id, string? message)
+    {
+        if (Filter.ShouldTrace(eventCache, source, eventType, id, message, null, null, null))
+        {
+            throw new InvalidOperationException("The source 'LiveSplit' isn't registered.");
+        }
+    }
+
+    public override void Write(string? message)
+    {
+    }
+
+    public override void WriteLine(string? message)
+    {
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        Trace.Listeners.Remove(this);
+        base.Dispose(disposing);
     }
 }

@@ -1,5 +1,5 @@
+using AslHelp.Memory;
 using AslHelp.Memory.Remote;
-using System.Diagnostics;
 
 namespace AslHelp.Plugins.Tests;
 
@@ -19,9 +19,9 @@ internal sealed class FakeEngine : IEngine<object>
     public ResultError? Error { get; set; }
 
     /// <summary>
-    ///     Gets the game of the last attach.
+    ///     Gets the main module of the last attach.
     /// </summary>
-    public Process? Game { get; private set; }
+    public MemoryModule? MainModule { get; private set; }
 
     /// <summary>
     ///     Gets the memory of the last attach.
@@ -29,10 +29,10 @@ internal sealed class FakeEngine : IEngine<object>
     public RemoteProcessMemory? Memory { get; private set; }
 
     /// <inheritdoc/>
-    public Result<object> Attach(Process game, RemoteProcessMemory memory)
+    public Result<object> Attach(RemoteProcessMemory memory, MemoryModule mainModule)
     {
         Attaches++;
-        Game = game;
+        MainModule = mainModule;
         Memory = memory;
 
         if (Error is { } error)

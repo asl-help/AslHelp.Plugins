@@ -1,5 +1,7 @@
 using AslHelp.Memory;
 using AslHelp.Memory.Remote;
+using AslHelp.Plugins.Members;
+using AslHelp.Plugins.Tests.Sample;
 using AslHelp.Plugins.Watching;
 using NUnit.Framework;
 using System;
@@ -115,7 +117,7 @@ public sealed class PluginBaseTests
         {
             Assert.That(() => plugin.Watchers["hp"], Throws.TypeOf<KeyNotFoundException>());
             Assert.That(engine.Attaches, Is.EqualTo(2));
-            Assert.That(engine.Game, Is.SameAs(host.Game));
+            Assert.That(engine.Memory, Is.SameAs(plugin.Memory.Remote));
         }
     }
 
@@ -205,7 +207,7 @@ public sealed class PluginBaseTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(plugin.Game, Is.SameAs(game));
-            Assert.That(engine.Game, Is.SameAs(game));
+            Assert.That(engine.Memory, Is.SameAs(plugin.Memory.Remote));
             Assert.That(host.Game, Is.SameAs(game));
         }
     }
@@ -484,6 +486,35 @@ public sealed class PluginBaseTests
             plugin.Watchers["value" + i] = plugin.Watch<int>(blocks.AllocatePointer(block), 8);
         }
 
+        Dictionary<string, object?> current = [];
+        var watchers = plugin.Watchers;
+
+        AppDomain.MonitoringIsEnabled = true;
+        RunTicks(plugin, watchers, current, 10);
+        long allocated = long.MaxValue;
+        for (int run = 0; run < 3; run++)
+        {
+            long before = AllocatedBytes();
+            RunTicks(plugin, watchers, current, Iterations);
+            allocated = Math.Min(allocated, AllocatedBytes() - before);
+        }
+
+        plugin.Shutdown();
+
+        Assert.That(allocated, Is.LessThan(Iterations));
+    }
+
+    // A chain of an int and a chain of a struct keep their values while the game doesn't change them, so MapTo doesn't box or wrap again.
+    [Test]
+    public void Update_WithAChainInTheSteadyState_AllocatesNothing()
+    {
+        const int Iterations = 1_000_000;
+
+        FakePlugin plugin = new(new FakeScriptHost());
+        plugin.Initialize();
+        dynamic root = new MemberChain(SampleObject.CreateWorld().Path);
+        plugin.Watchers["health"] = root.Player.Health;
+        plugin.Watchers["pos"] = root.Player.Position;
         Dictionary<string, object?> current = [];
         var watchers = plugin.Watchers;
 

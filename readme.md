@@ -4,7 +4,7 @@ This repo contains the plugins that a LiveSplit script loads to read a game's me
 
 ## Script
 
-Each engine plugin is 1 dll in LiveSplit's `Components` folder with a `Plugin` type in it. A script uses it like this:
+Each engine plugin is 1 dll. Copy it into LiveSplit's `Components` folder without the `.dll` extension, like `Components/asl-help-unreal`. It has a `Plugin` type in it. A script uses it like this:
 
 ```cs
 startup
@@ -17,7 +17,7 @@ startup
 
 init
 {
-    vars.Helper.Watchers["hp"] = /* a watcher or a chain of the engine */;
+    vars.Helper.Watchers["hp"] = vars.Helper.Unreal.GetGWorld().AuthorityGameMode.Stats.Hp;
     vars.Helper.Watchers["lives"] = vars.Helper.Watch<int>(0x1234, 0x10);
     vars.Helper.Load();
 }
@@ -45,7 +45,7 @@ shutdown
 | `Initialize()`, `Initialize("game.jsonc")`, `Initialize(new { gameName = "Game" })` | `startup {}`, once | Sets up the plugin with the default options, an options file beside the script or an anonymous object with the keys of the file. Throws in any other action. |
 | `Watchers["hp"] = x` | `init {}` | Registers a watcher or the watcher of a chain under a name. |
 | `Load()` | last line of `init {}` | Finishes the setup of the watchers. |
-| `Update()` | 1st line of `update {}` | Starts the next tick. A watcher reads at most once per tick and only when the script or `MapTo` uses it. |
+| `Update()` | 1st line of `update {}` | Starts the next tick. A watcher reads at most once per tick and only when the script or `MapTo` uses it. It also logs why the latest read of a watcher of a chain failed. |
 | `Watchers.MapTo(current)` | `update {}` | Writes the value of each watcher into `current`, so `current.hp` works. |
 | `Exit()` | `exit {}` | Closes the game's memory and removes the watchers. |
 | `Shutdown()` | `shutdown {}` | Does the same as `Exit()` and stops every later game read. |
@@ -54,6 +54,145 @@ shutdown
 `vars.Helper.Watchers["hp"]` returns the watcher. It has `Current`, `Old`, `Changed`, `ChangedTo(value)`, `ChangedFrom(value)`, `Check(compare)`, `Enabled` and `FailAction`.
 
 The plugin also removes the watchers when the game process changes, so a script without `Exit()` still works.
+
+A load from bytes doesn't keep the file open, so a new build can replace it while LiveSplit runs. Each script gets its own copy of the plugin. Leave the extension off, because LiveSplit loads every `Components/*.dll` when it starts and keeps those files open until you close it.
+
+To debug the plugin, copy its `.pdb` next to it and pass both files. An exception from the plugin then shows the file and line of the plugin's source.
+
+```cs
+vars.Helper = Assembly.Load(
+    File.ReadAllBytes("Components/asl-help-unreal"),
+    File.ReadAllBytes("Components/asl-help-unreal.pdb")).CreateInstance("Plugin");
+```
+
+## Unreal
+
+`asl-help-unreal` reads games of Unreal Engine 3, 4 and 5. It reads the engine version from the game's executable and picks the profile document that fits from the documents it ships, so a script doesn't need any options for it.
+
+```cs
+state("Game-Win64-Shipping") { }
+
+startup
+{
+    vars.Helper = Assembly.Load(File.ReadAllBytes("Components/asl-help-unreal")).CreateInstance("Plugin");
+    vars.Helper.Initialize();
+}
+
+init
+{
+    var stats = vars.Helper.Unreal.GetGWorld().AuthorityGameMode.Stats;
+    vars.Helper.Watchers["hp"] = stats.Hp;
+    vars.Helper.Watchers["pos"] = stats.Spawn;
+    vars.Helper.Watchers["second"] = stats.Scores[1];
+    vars.Helper.Watchers["boss"] = stats.Bosses["final"];
+    var item = vars.Helper.Unreal.GetPackage("/Script/Game").GetClass("Item").GetInstances()[0];
+    vars.Helper.Watchers["item"] = item.ItemName;
+    vars.Log("engine: " + vars.Helper.Unreal.EngineVersion);
+    vars.Helper.Load();
+}
+
+update
+{
+    vars.Helper.Update();
+    vars.Helper.Watchers.MapTo(current);
+}
+
+split
+{
+    return old.hp > 0 && current.hp == 0 || current.pos.X != old.pos.X;
+}
+
+exit
+{
+    vars.Helper.Exit();
+}
+
+shutdown
+{
+    vars.Helper.Shutdown();
+}
+```
+
+`vars.Helper.Unreal` throws until the game is ready, so LiveSplit runs `init {}` again until it works. After a failed attach the plugin tries again 64 inits later.
+
+| What | How a script writes it |
+|---|---|
+| roots | `Unreal.GetGWorld()`, `Unreal.GetGEngine()`, `Unreal.GetSubsystem("MySubsystem")` (4.22 and later) |
+| chain | `world.AuthorityGameMode.Stats.Hp`, `stats.Scores[1]`, `stats.Bosses["final"]`, `stats.Items.Count` |
+| watcher | `Watchers["hp"] = stats.Hp`, then `current.hp`, `old.hp`, `Watchers["hp"].Changed` |
+| struct | `Watchers["pos"] = stats.Spawn`, then `current.pos.X`, `old.pos.X` |
+| packages | `Unreal.GetPackages()`, `Unreal.GetPackage("/Script/Game")` (`"Game"` on Unreal Engine 3) |
+| classes | `package.GetClass("Item")`, `package.Item`, `package.GetClasses()` |
+| members | `klass.GetProperty("Hp")`, `klass.GetProperties()` |
+| live objects | `klass.GetInstances()[0].ItemName`, each instance starts a chain |
+| subclasses | `klass.GetDerivedClasses()` |
+| version and profile | `Unreal.EngineVersion` (like `4.19.2`) and `Unreal.ProfileName` (the picked document) |
+
+`vars.Log` writes a package and a class as their name. `vars.Log(klass.GetProperty("Hp"))` writes `IntProperty Hp @ 0x88 (4 bytes)` and `vars.Log(stats.Hp)` writes `GWorld.AuthorityGameMode.Stats.Hp`. A class written as a member of a package, like `package.Item`, only works for a name that isn't a member of the package itself (`Name`, `Address`, `GetClass`, `GetClasses`). Use `GetClass` for those.
+
+A chain doesn't read on its own. Register it as a watcher and read `current`. `Count` reads the member `Count` of an object or else the number of items of an array, set or map.
+
+| Value at the end | `current.x` |
+|---|---|
+| `IntProperty`, `FloatProperty` and the other numbers | `int`, `float` and so on |
+| `BoolProperty` | `bool` |
+| `ByteProperty` | `byte` |
+| `EnumProperty` | the number type of the enum |
+| `NameProperty`, `StrProperty` | `string` |
+| an object or a weak object | its address as an `IntPtr`, `IntPtr.Zero` for none |
+| a struct | its members by name, like `current.pos.X`. `vars.Log(current.pos)` writes `Vector(X: 1, Y: 2, Z: 3)`. |
+| an array | a .NET array, like `int[]`, `IntPtr[]` for objects and `float[][]` for structs of numbers |
+| a set or a map | `HashSet<T>` or `Dictionary<TKey, TValue>`, with objects as `IntPtr` and structs by members |
+| any, before the 1st read that works | `null` |
+
+A member in the middle can be an object or a struct, like `AuthorityGameMode` and `Stats` above.
+
+A misspelled member throws at its line in `init {}` with the class and the member, once the objects on the way are there. When an object on the way is still null, the chain works and its watcher logs the reason once, then `ok` when it reads.
+
+| Option | What it does |
+|---|---|
+| `unreal.version` | Engine version of the game, like `4.27.2`, for an executable without an engine version stamp. |
+| `unreal.configuration` | `shipping` or `development`. The default reads it from the name of the executable, which is a guess for a development build. |
+| `unreal.profiles` | Paths of more profile documents, relative to the script. `just measure` in [AslHelp.Engines](https://github.com/asl-help/AslHelp.Engines) writes them. They win over the shipped documents for the versions they list. |
+
+```jsonc
+{
+    "gameName": "Game",
+    "unreal": { "version": "4.27.2", "profiles": [ "game-profile.json" ] },
+}
+```
+
+| Log line | When |
+|---|---|
+| `unreal version: 4.19.2` | the version the plugin read or got from `unreal.version`, once per game process |
+| `unreal platform: win-x64-shipping` | the platform key of the documents |
+| `unreal profile: Profiles/unreal4-4.18.3-win-x64-shipping.json` | the picked document, the full path for a file of `unreal.profiles` |
+| `unreal profile warning: No profile lists unreal4 4.19.9 win-x64-shipping. Using 4.19.2 of the same minor.` | warning when no document lists the version and the plugin guessed |
+| `unreal attach: ok` | the plugin found the engine in the game |
+| `unreal attach: The 4.19.2 profile doesn't fit the game (...). ...` | the attach failed, once per reason |
+| `watcher hp: Can't read GWorld.AuthorityGameMode.Stats.Hp: GWorld.AuthorityGameMode is null.` | a watcher of a chain can't read. The plugin checks the latest read on each update and logs each reason once. |
+| `watcher hp: ok` | it reads again |
+
+Use a `switch` on the version when another build of the game needs other chains:
+
+```cs
+init
+{
+    version = vars.Helper.Version;
+    var mode = vars.Helper.Unreal.GetGWorld().AuthorityGameMode;
+    switch (version)
+    {
+        case "1.0":
+            vars.Helper.Watchers["hp"] = mode.Stats.Hp;
+            break;
+        default:
+            vars.Helper.Watchers["hp"] = mode.PlayerStats.Health;
+            break;
+    }
+
+    vars.Helper.Load();
+}
+```
 
 ## Pointer watchers
 
@@ -146,7 +285,7 @@ A file that got shorter gets read from the top again. Every file gets read from 
 
 ## Options
 
-`game.jsonc` is JSON with comments and trailing commas. An unknown key fails `Initialize`. Point `"$schema"` at `schemas/plugin-options.schema.json` to get completion in an editor. An engine plugin adds its own keys.
+`game.jsonc` is JSON with comments and trailing commas. An unknown key fails `Initialize`. Point `"$schema"` at `schemas/plugin-options.schema.json` to get completion in an editor. An engine plugin adds its own keys, so an Unreal script points at `schemas/unreal-plugin-options.schema.json`.
 
 ```jsonc
 {
@@ -199,3 +338,5 @@ A parent comes before its children and an id can only be added once. A parent ca
 ## Libraries
 
 `AslHelp.Plugins` is the base the engine plugins build on. An engine plugin derives from `PluginBase` and attaches its own surface through `IEngine<TSurface>` and `AttachedEngine<TSurface>`. It adds its own options with `AddOptions<TOptions>()` in its constructor and reads them from the returned part after `Initialize`. The surface attaches on the 1st use per game process and throws until the attach works, so `init {}` runs again until the game is ready.
+
+`AslHelp.Plugins.Members` lets a script write the paths of an engine library as code. `new MemberChain(path)` takes any `IMemberPath` of [AslHelp.Engines](https://github.com/asl-help/AslHelp.Engines) and gives `root.A.B`, `[2]`, `["key"]` and `.Count`. A script assigns a chain to `Watchers["name"]`. `DynamicMembers` is the base for any other value whose members a script writes by name, like a package whose classes are its members. `StructMembers` gives the members of a `StructValue` by name. A struct value or an `Address` that reaches a script through `current` or a member of `DynamicMembers` turns into `StructMembers` or an `IntPtr`, also inside an array, a set or a map. `PluginMemory.ToIntPtr` converts an `Address` for a property of a surface. An engine plugin writes a warning with the protected `Log(LogLevel, value)`.

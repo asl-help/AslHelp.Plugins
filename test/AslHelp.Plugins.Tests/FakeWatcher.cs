@@ -13,7 +13,7 @@ internal sealed class FakeWatcher<T>(ITickCounter ticks) : Watcher<T>(ticks, new
     /// <summary>
     ///     Gets or sets the error the reads fail with or <see langword="null"/> for reads that work.
     /// </summary>
-    public ResultError? Error { get; set; }
+    public ResultError? ReadError { get; set; }
 
     /// <summary>
     ///     Gets the number of reads.
@@ -30,6 +30,6 @@ internal sealed class FakeWatcher<T>(ITickCounter ticks) : Watcher<T>(ticks, new
     {
         Reads++;
 
-        return Error is { } error ? Result.Err<T>(error) : Result.Ok(Value!);
+        return ReadError is { } error ? Result.Err<T>(error) : Result.Ok(Value!);
     }
 }

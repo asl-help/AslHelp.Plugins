@@ -24,7 +24,7 @@ namespace AslHelp.Plugins;
 /// </summary>
 /// <remarks>
 ///     An engine plugin derives from this class and defines the entry type <c>Plugin</c> in the global namespace, which a script
-///     creates with <c>Assembly.Load(File.ReadAllBytes(path)).CreateInstance("Plugin")</c>.
+///     creates with <c>Assembly.Load(File.ReadAllBytes(path)).CreateInstance("Plugin")</c> from the merged plugin file.
 ///     The class isn't thread-safe, because LiveSplit runs every action of a script on 1 thread.
 /// </remarks>
 [SuppressMessage(
@@ -48,6 +48,7 @@ public abstract partial class PluginBase
     private PluginMemory? _memory;
     private GameError? _openError;
     private Process? _process;
+    private string? _scriptFolder;
     private bool _shutDown;
     private GameVersions? _versions;
 
@@ -118,15 +119,7 @@ public abstract partial class PluginBase
     ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran, LiveSplit isn't connected to a game or
     ///     the game process doesn't open.
     /// </exception>
-    public PluginMemory Memory
-    {
-        get
-        {
-            _ = Unwrap(Connect(out _));
-
-            return _memory!;
-        }
-    }
+    public PluginMemory Memory => Unwrap(Connect());
 
     /// <summary>
     ///     Gets the builder that adds settings to the settings of the script in <c>startup {}</c>.
@@ -183,10 +176,18 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
+    ///     Gets the full path of the folder of the script, which relative paths of the options start in.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///     <see cref="Initialize()"/> didn't run yet.
+    /// </exception>
+    protected string ScriptFolder => _scriptFolder ?? throw new InvalidOperationException(SR.NotInitialized);
+
+    /// <summary>
     ///     Initializes the plugin with the default options. Call it once, in <c>startup {}</c>.
     /// </summary>
     /// <remarks>
-    ///     Also sets <c>vars.Log</c> and <c>vars.LogFormat</c> of the script, which write a line like <see cref="Log"/> and
+    ///     Also sets <c>vars.Log</c> and <c>vars.LogFormat</c> of the script, which write a line like <see cref="Log(object?)"/> and
     ///     <see cref="LogFormat"/> do.
     /// </remarks>
     /// <returns>
@@ -223,7 +224,7 @@ public abstract partial class PluginBase
     {
         ArgumentNullException.ThrowIfNull(optionsPath);
 
-        return Initialize(() => _parts.BindFile(ScriptFolder(), optionsPath));
+        return Initialize(() => _parts.BindFile(ScriptFolder, optionsPath));
     }
 
     /// <summary>
@@ -334,6 +335,20 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
+    ///     Writes a value as 1 line at a level under the game name, like a warning of an engine plugin.
+    /// </summary>
+    /// <param name="level">The level of the line.</param>
+    /// <param name="value">The value, formatted with the invariant culture.</param>
+    /// <exception cref="InvalidOperationException">
+    ///     <see cref="Initialize()"/> didn't run yet.
+    /// </exception>
+    protected void Log(LogLevel level, object? value)
+    {
+        ThrowIfNotInitialized();
+
+        _log!.Write(level, value);
+    }
+    /// <summary>
     ///     Writes a formatted information line under the game name.
     /// </summary>
     /// <param name="format">The composite format string, like <c>"hp: {0}"</c>.</param>
@@ -412,7 +427,7 @@ public abstract partial class PluginBase
         ArgumentNullException.ThrowIfNull(path);
         ThrowIfNotReady();
 
-        string fullPath = Path.GetFullPath(Path.Combine(ScriptFolder(), path));
+        string fullPath = Path.GetFullPath(Path.Combine(ScriptFolder, path));
         if (_fileWatchers.Find(watcher => string.Equals(watcher.Path, fullPath, StringComparison.OrdinalIgnoreCase)) is { } found)
         {
             return found;
@@ -453,6 +468,8 @@ public abstract partial class PluginBase
     /// <remarks>
     ///     A watcher reads on the 1st use after this call, at most once per tick.
     ///     Also writes a <see langword="null"/> <see cref="Game"/> to LiveSplit and connects to a game process that changed.
+    ///     It checks the latest read of the watcher of each source and logs why it failed once per reason, like
+    ///     <c>watcher hp: reason</c>. It logs <c>watcher hp: ok</c> when the watcher reads again.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     ///     <see cref="Initialize()"/> didn't run yet or <see cref="Shutdown"/> already ran.
@@ -471,6 +488,7 @@ public abstract partial class PluginBase
 
         Sync();
         _ticks.Advance();
+        _watchers.Check(_log!);
     }
 
     /// <summary>
@@ -542,7 +560,6 @@ public abstract partial class PluginBase
     /// <summary>
     ///     Connects to the game process of the script and opens its memory once per process.
     /// </summary>
-    /// <param name="game">The game process or <see langword="null"/> when LiveSplit isn't connected to a game.</param>
     /// <returns>
     ///     The memory of the game process or a failure when LiveSplit isn't connected to a game or the process doesn't open.
     ///     A new process returns a new memory.
@@ -550,15 +567,14 @@ public abstract partial class PluginBase
     /// <exception cref="InvalidOperationException">
     ///     <see cref="Initialize()"/> didn't run yet or <see cref="Shutdown"/> already ran.
     /// </exception>
-    internal Result<RemoteProcessMemory> Connect(out Process? game)
+    internal Result<PluginMemory> Connect()
     {
         ThrowIfNotReady();
         Sync();
 
-        game = _process;
         if (_memory is not null)
         {
-            return _memory.Remote;
+            return _memory;
         }
 
         return _openError ?? GameError.NotConnected();
@@ -578,13 +594,16 @@ public abstract partial class PluginBase
             throw new InvalidOperationException(SR.InitializeTwice);
         }
 
+        // Read the path once, because LiveSplitScriptHost finds it through reflection.
+        string scriptPath = _scriptHost.ScriptPath;
+        _scriptFolder = Path.GetDirectoryName(scriptPath)!;
         ThrowIfFailed(bind());
 
         var options = _options.Value;
         var versions = Unwrap(GameVersions.Create(options.Versions));
-        string gameName = options.GameName ?? Path.GetFileNameWithoutExtension(_scriptHost.ScriptPath);
+        string gameName = options.GameName ?? Path.GetFileNameWithoutExtension(scriptPath);
         var level = Choice.Parse<LogLevel>(options.LogLevel, SR.OptionsObjectSubject, "logLevel");
-        PluginLog log = new(gameName, level, ScriptFolder());
+        PluginLog log = new(gameName, level, _scriptFolder);
 
         // Close the opened files on every failure, also when LiveSplit throws.
         try
@@ -614,11 +633,6 @@ public abstract partial class PluginBase
         _initialized = true;
 
         return this;
-    }
-
-    private string ScriptFolder()
-    {
-        return Path.GetDirectoryName(_scriptHost.ScriptPath)!;
     }
 
     private static void ThrowIfFailed(Result result)

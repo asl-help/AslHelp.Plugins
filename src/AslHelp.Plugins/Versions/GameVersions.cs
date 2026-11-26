@@ -5,8 +5,6 @@ using AslHelp.Plugins.Options;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Security.Cryptography;
 
 namespace AslHelp.Plugins.Versions;
 
@@ -17,7 +15,6 @@ internal sealed class GameVersions
 {
     private const int Sha256HexDigits = 64;
 
-    private readonly Dictionary<string, string> _hashes = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, VersionOptions> _versions;
 
     private string? _detected;
@@ -105,7 +102,7 @@ internal sealed class GameVersions
         if (!_loggedNone)
         {
             var main = memory.MainModule;
-            if (!Hash(main).TryUnwrap(out string? hash, out var error))
+            if (!main.Module.GetFileHash().TryUnwrap(out string? hash, out var error))
             {
                 return error;
             }
@@ -120,47 +117,10 @@ internal sealed class GameVersions
     }
 
     /// <summary>
-    ///     Gets the SHA256 hash of the file of a module, once per file.
-    /// </summary>
-    /// <param name="module">The module.</param>
-    /// <returns>
-    ///     The hash as 64 lowercase hex digits or a failure when the module doesn't have a path or its file can't be read.
-    /// </returns>
-    public Result<string> Hash(PluginModule module)
-    {
-        if (module.Path is not { } path)
-        {
-            return VersionError.ModulePathUnknown(module.Name);
-        }
-
-        if (_hashes.TryGetValue(path, out string? cached))
-        {
-            return cached;
-        }
-
-        try
-        {
-            // Share the write, because the game keeps its own files open.
-            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var sha256 = SHA256.Create();
-
-            string hash = Convert.ToHexStringLower(sha256.ComputeHash(stream));
-            _hashes[path] = hash;
-
-            return hash;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return VersionError.FileNotRead(path, ex.Message);
-        }
-    }
-
-    /// <summary>
-    ///     Clears the hashes and the detected version when the game process changes.
+    ///     Clears the detected version when the game process changes.
     /// </summary>
     public void Reset()
     {
-        _hashes.Clear();
         _detected = null;
         _loggedNone = false;
     }
@@ -183,7 +143,7 @@ internal sealed class GameVersions
         return true;
     }
 
-    private Result<bool> Matches(VersionOptions version, PluginMemory memory)
+    private static Result<bool> Matches(VersionOptions version, PluginMemory memory)
     {
         var module = version.Module is null ? memory.MainModule : memory.FindModule(version.Module);
         if (module is null)
@@ -201,7 +161,7 @@ internal sealed class GameVersions
             return true;
         }
 
-        if (!Hash(module).TryUnwrap(out string? hash, out var error))
+        if (!module.Module.GetFileHash().TryUnwrap(out string? hash, out var error))
         {
             return error;
         }

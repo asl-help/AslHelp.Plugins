@@ -1,6 +1,8 @@
 using AslHelp.Engines;
 using AslHelp.Memory;
 using AslHelp.Memory.Watching;
+using AslHelp.Plugins.Members;
+using AslHelp.Plugins.Tests.Sample;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
@@ -94,19 +96,19 @@ public sealed class WatcherRegistryTests
         Assert.That(watcher.Reads, Is.EqualTo(1));
     }
 
-    // Update only moves the tick, so a watcher that nothing uses never reads.
+    // Update only moves the tick, so a watcher without a check that nothing uses never reads.
     [Test]
     public void Update_WithoutAUse_ReadsNothing()
     {
         var plugin = InitializedPlugin();
-        FakeWatcherSource<int> source = new(1);
-        plugin.Watchers["hp"] = source;
+        FakeWatcher<int> watcher = new(new ZeroTicks());
+        plugin.Watchers["hp"] = watcher;
 
         plugin.Update();
         plugin.Update();
         plugin.Update();
 
-        Assert.That(source.Created[0].Reads, Is.Zero);
+        Assert.That(watcher.Reads, Is.Zero);
     }
 
     // A script reads the watcher through dynamic, with the same members as LiveSplit's MemoryWatcher.
@@ -182,7 +184,7 @@ public sealed class WatcherRegistryTests
         plugin.Watchers["hp"] = source;
         var watcher = source.Created[0];
         watcher.FailAction = FailAction.Throw;
-        watcher.Error = new FakeError("The pointer is 0.");
+        watcher.ReadError = new FakeError("The pointer is 0.");
 
         Assert.That(
             () => plugin.Watchers.MapTo(new Dictionary<string, object?>()),
@@ -206,7 +208,7 @@ public sealed class WatcherRegistryTests
 
         first.Created[0].Value = 10;
         middle.Created[0].FailAction = FailAction.Throw;
-        middle.Created[0].Error = new FakeError("The pointer is 0.");
+        middle.Created[0].ReadError = new FakeError("The pointer is 0.");
         last.Created[0].Value = 30;
         plugin.Update();
 
@@ -311,6 +313,52 @@ public sealed class WatcherRegistryTests
             Assert.That(current, Has.Count.EqualTo(Count));
             Assert.That(current["hp-ü-日本-9999"], Is.EqualTo(9999));
         }
+    }
+
+    // A script assigns a chain through dynamic like any source, so the registry creates its watcher with the plugin ticks.
+    [Test]
+    public void Indexer_AChain_RegistersItsWatcher()
+    {
+        dynamic plugin = InitializedPlugin();
+        dynamic root = new MemberChain(SampleObject.CreateWorld().Path);
+        Dictionary<string, object?> current = [];
+
+        plugin.Watchers["health"] = root.Player.Health;
+        plugin.Watchers.MapTo(current);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(plugin.Watchers["health"], Is.InstanceOf<Watcher<object?>>());
+            Assert.That(current["health"], Is.EqualTo(100));
+        }
+    }
+
+    // current is an ExpandoObject in LiveSplit, so current.pos.X reads a member of the struct.
+    [Test]
+    public void MapTo_AChainOfAStruct_WritesMembersByName()
+    {
+        dynamic plugin = InitializedPlugin();
+        dynamic root = new MemberChain(SampleObject.CreateWorld().Path);
+        dynamic current = new ExpandoObject();
+
+        plugin.Watchers["pos"] = root.Player.Position;
+        plugin.Watchers.MapTo(current);
+
+        Assert.That((float)current.pos.X, Is.EqualTo(1f));
+    }
+
+    // A path is a watcher source on its own, so its struct value converts in MapTo like the value of a chain.
+    [Test]
+    public void MapTo_APathOfAStructWithoutAChain_WritesMembersByName()
+    {
+        var plugin = InitializedPlugin();
+        var path = SampleObject.CreateWorld().Path.Member("Player").Unwrap().Member("Position").Unwrap();
+        dynamic current = new ExpandoObject();
+
+        plugin.Watchers["pos"] = path;
+        plugin.Watchers.MapTo(current);
+
+        Assert.That((float)current.pos.X, Is.EqualTo(1f));
     }
 
     private static FakePlugin InitializedPlugin()

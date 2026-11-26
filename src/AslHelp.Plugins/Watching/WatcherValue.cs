@@ -1,4 +1,5 @@
 using AslHelp.Memory.Watching;
+using AslHelp.Plugins.Members;
 using System;
 using System.Collections.Generic;
 
@@ -24,8 +25,11 @@ internal abstract class WatcherValue
     public Watcher Watcher { get; }
 
     /// <summary>
-    ///     Gets the current value of the watcher. An equal value returns the same box as the last call.
+    ///     Gets the current value of the watcher as a script reads it. An equal value returns the same object as the last call.
     /// </summary>
+    /// <remarks>
+    ///     A struct value or an object address of any watcher source converts like the value of a chain.
+    /// </remarks>
     public abstract object? Current { get; }
 
     /// <summary>
@@ -63,7 +67,7 @@ file sealed class WatcherValue<T>(Watcher<T> watcher) : WatcherValue(watcher)
             var value = watcher.Current;
             if (!_boxed || !EqualityComparer<T?>.Default.Equals(value, _value))
             {
-                _box = value;
+                _box = ScriptValue.From(value);
                 _boxed = true;
                 _value = value;
             }

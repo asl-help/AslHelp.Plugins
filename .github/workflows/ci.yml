@@ -44,6 +44,7 @@ jobs:
         run: >
           dotnet test
           --no-build
+          -m:1
 
   style-checks:
     runs-on: ubuntu-latest

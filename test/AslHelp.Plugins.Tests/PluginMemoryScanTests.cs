@@ -67,18 +67,33 @@ public sealed class PluginMemoryScanTests
                 .And.Message.EndsWith("in module kernel32.dll.").IgnoreCase);
     }
 
-    // An odd number of digits, 0x bytes and a char that isn't hex aren't a signature, so the scan fails with the text of the plugin.
-    [TestCase("AB C")]
-    [TestCase("")]
-    [TestCase("0x48 0x8B 0x05")]
-    [TestCase("48 8B 0G")]
-    public void Scan_AnInvalidSignature_ThrowsWithTheSignature(string signature)
+    // An odd number of digits, 0x bytes and a char that isn't hex aren't a signature, so the message shows the wrong token.
+    [TestCase("AB C", "C")]
+    [TestCase("0x48 0x8B 0x05", "0x48")]
+    [TestCase("48 8B 0G", "0G")]
+    public void Scan_AnInvalidSignature_ThrowsWithTheToken(string signature, string token)
     {
         var block = _blocks.AllocateZeroed(8);
 
-        Assert.That(
-            () => _plugin!.Memory.Scan(block, 8, signature),
-            Throws.InvalidOperationException.With.Message.StartsWith($"Can't read the signature {signature}."));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                () => _plugin!.Memory.Scan(block, 8, signature),
+                Throws.TypeOf<FormatException>().With.Message.StartsWith($"'{token}' in the signature '{signature}'"));
+            Assert.That(
+                () => _plugin!.Memory.ScanAll(block, 8, signature),
+                Throws.TypeOf<FormatException>().With.Message.StartsWith($"'{token}' in the signature '{signature}'"));
+        }
+    }
+
+    // An empty signature doesn't have a byte to search for.
+    [TestCase("")]
+    [TestCase("  ")]
+    public void Scan_AnEmptySignature_ThrowsFormatException(string signature)
+    {
+        var block = _blocks.AllocateZeroed(8);
+
+        Assert.That(() => _plugin!.Memory.Scan(block, 8, signature), Throws.TypeOf<FormatException>());
     }
 
     // The main module starts with the DOS header, so the 1st match of MZ is its base.

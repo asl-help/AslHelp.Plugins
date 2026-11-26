@@ -10,6 +10,7 @@
 
   <Folder Name="/src/">
     <Project Path="src/AslHelp.Plugins/AslHelp.Plugins.csproj" />
+    <Project Path="src/AslHelp.Plugins.Unreal/AslHelp.Plugins.Unreal.csproj" />
   </Folder>
 
   <Folder Name="/eng/">
@@ -18,6 +19,7 @@
 
   <Folder Name="/test/">
     <Project Path="test/AslHelp.Plugins.Tests/AslHelp.Plugins.Tests.csproj" />
+    <Project Path="test/AslHelp.Plugins.Unreal.Tests/AslHelp.Plugins.Unreal.Tests.csproj" />
   </Folder>
 
 </Solution>

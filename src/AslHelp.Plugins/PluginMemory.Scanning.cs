@@ -23,8 +23,11 @@ public sealed partial class PluginMemory
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="signature"/> is <see langword="null"/>.
     /// </exception>
+    /// <exception cref="FormatException">
+    ///     The signature isn't hex pairs and wildcards.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     The signature is invalid or doesn't match.
+    ///     The signature doesn't match.
     /// </exception>
     public IntPtr Scan(string signature, int offset = 0)
     {
@@ -46,8 +49,11 @@ public sealed partial class PluginMemory
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="module"/> or <paramref name="signature"/> is <see langword="null"/>.
     /// </exception>
+    /// <exception cref="FormatException">
+    ///     The signature isn't hex pairs and wildcards.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     The module isn't loaded or the signature is invalid or doesn't match.
+    ///     The module isn't loaded or the signature doesn't match.
     /// </exception>
     public IntPtr Scan(string module, string signature, int offset = 0)
     {
@@ -73,8 +79,11 @@ public sealed partial class PluginMemory
     /// <exception cref="ArgumentOutOfRangeException">
     ///     <paramref name="size"/> is negative.
     /// </exception>
+    /// <exception cref="FormatException">
+    ///     The signature isn't hex pairs and wildcards.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     The signature is invalid or doesn't match.
+    ///     The signature doesn't match.
     /// </exception>
     public IntPtr Scan(IntPtr start, int size, string signature, int offset = 0)
     {
@@ -95,8 +104,8 @@ public sealed partial class PluginMemory
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="signature"/> is <see langword="null"/>.
     /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     The signature is invalid.
+    /// <exception cref="FormatException">
+    ///     The signature isn't hex pairs and wildcards.
     /// </exception>
     public IntPtr[] ScanAll(string signature, int offset = 0)
     {
@@ -115,8 +124,11 @@ public sealed partial class PluginMemory
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="module"/> or <paramref name="signature"/> is <see langword="null"/>.
     /// </exception>
+    /// <exception cref="FormatException">
+    ///     The signature isn't hex pairs and wildcards.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     The module isn't loaded or the signature is invalid.
+    ///     The module isn't loaded.
     /// </exception>
     public IntPtr[] ScanAll(string module, string signature, int offset = 0)
     {
@@ -139,8 +151,8 @@ public sealed partial class PluginMemory
     /// <exception cref="ArgumentOutOfRangeException">
     ///     <paramref name="size"/> is negative.
     /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     The signature is invalid.
+    /// <exception cref="FormatException">
+    ///     The signature isn't hex pairs and wildcards.
     /// </exception>
     public IntPtr[] ScanAll(IntPtr start, int size, string signature, int offset = 0)
     {
@@ -164,7 +176,7 @@ public sealed partial class PluginMemory
     /// </exception>
     public IntPtr ReadGlobal(IntPtr address, int size = 4)
     {
-        return ToIntPtr(Unwrap(AddressResolver.Relative(0, size)(Remote, ToAddress(address))));
+        return ToIntPtr(Unwrap(AddressResolver.FromRelative(0, size)(Remote, ToAddress(address))));
     }
 
     /// <summary>
@@ -183,7 +195,7 @@ public sealed partial class PluginMemory
     /// </exception>
     public IntPtr ReadBranch(IntPtr address, int size = 4)
     {
-        return ToIntPtr(Unwrap(AddressResolver.Displacement(0, size)(Remote, ToAddress(address))));
+        return ToIntPtr(Unwrap(AddressResolver.FromDisplacement(0, size)(Remote, ToAddress(address))));
     }
 
     private static MemoryRange ToRange(IntPtr start, int size)
@@ -194,35 +206,6 @@ public sealed partial class PluginMemory
         }
 
         return new(ToAddress(start), (ulong)size);
-    }
-
-    // Cut the regions to the range, because Windows returns whole regions and the 1st one can start before the range.
-    private static IEnumerable<MemoryRange> Clamp(IEnumerable<MemoryRange> ranges, MemoryRange bounds)
-    {
-        foreach (var range in ranges)
-        {
-            var start = range.Start > bounds.Start ? range.Start : bounds.Start;
-            var end = range.End < bounds.End ? range.End : bounds.End;
-
-            if (end > start)
-            {
-                yield return new(start, (ulong)(end - start));
-            }
-        }
-    }
-
-    // Check the chars first, because AslHelp.Memory reads any other char as a wildcard and 0x48 would scan for 0? 48.
-    private static bool IsSignature(string signature)
-    {
-        foreach (char c in signature)
-        {
-            if (!Uri.IsHexDigit(c) && c != '?' && !char.IsWhiteSpace(c))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private IntPtr? ScanFirst(MemoryRange range, string signature, int offset)
@@ -248,15 +231,8 @@ public sealed partial class PluginMemory
 
     private IEnumerable<Address> Matches(MemoryRange range, string signature)
     {
-        ArgumentNullException.ThrowIfNull(signature);
+        var pattern = ScanPattern.Parse(signature);
 
-        if (!IsSignature(signature) || !ScanPattern.TryParse(signature, out var pattern))
-        {
-            throw new InvalidOperationException(SR.FormatScanInvalidSignature(signature));
-        }
-
-        var regions = Unwrap(Remote.GetRegions(range));
-
-        return MemoryScan.Ranges(Remote, Clamp(regions.MergeReadable(), range), pattern);
+        return Unwrap(MemoryScan.ScanRegions(Remote, range, pattern));
     }
 }

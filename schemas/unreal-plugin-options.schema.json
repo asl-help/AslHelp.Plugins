@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plugin options",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "gameName": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The name of the game in the log lines and the default log file name. The default is the name of the script file."
+    },
+    "logFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "linesToErase": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "pattern": "^0x[a-fA-F0-9]+$"
+              }
+            ],
+            "description": "The number of lines to erase from the start of the file when it grows past maxLines."
+          },
+          "logLevel": {
+            "type": "string",
+            "enum": [
+              "trace",
+              "debug",
+              "information",
+              "warning",
+              "error",
+              "off",
+              "trce",
+              "dbug",
+              "info",
+              "warn",
+              "fail"
+            ],
+            "description": "The lowest level of a line in the file. The default is the logLevel of the plugin. A spelling matches ignoring case."
+          },
+          "maxLines": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "pattern": "^0x[a-fA-F0-9]+$"
+              }
+            ],
+            "description": "The number of lines the file can have before the oldest lines get erased."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The path of the file, relative to the script. The default is the game name with .log."
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "The log files to open, in the folder of the script."
+    },
+    "logLevel": {
+      "type": "string",
+      "enum": [
+        "trace",
+        "debug",
+        "information",
+        "warning",
+        "error",
+        "off",
+        "trce",
+        "dbug",
+        "info",
+        "warn",
+        "fail"
+      ],
+      "description": "The lowest level of a log line that reaches the LiveSplit log. A spelling matches ignoring case."
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/properties/settings/additionalProperties"
+            },
+            "description": "The settings under this one, by id."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the check box starts checked."
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The text next to the check box. The default is the id."
+          },
+          "toolTip": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The text shown on hover."
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "The settings to add, by id."
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The SHA256 hash of the module file as 64 hex digits."
+          },
+          "memorySize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "pattern": "^0x[a-fA-F0-9]+$"
+              }
+            ],
+            "description": "The size of the module in memory, like ModuleMemorySize in LiveSplit."
+          },
+          "module": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the module to check. The default is the main module."
+          }
+        },
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "hash"
+            ]
+          },
+          {
+            "required": [
+              "memorySize"
+            ]
+          }
+        ]
+      },
+      "description": "The game versions to detect, by name. The 1st version that matches wins."
+    },
+    "unreal": {
+      "type": "object",
+      "properties": {
+        "configuration": {
+          "type": "string",
+          "enum": [
+            "shipping",
+            "development"
+          ],
+          "description": "The build configuration of the game, which picks the profile document. The default reads it from the name of the executable. A spelling matches ignoring case."
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The paths of more profile documents, relative to the script. They win over the shipped documents for the versions they list."
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The engine version of the game, like 4.27.2, for an executable without an engine version stamp."
+        }
+      },
+      "additionalProperties": false,
+      "description": "The options of the Unreal engine."
+    }
+  },
+  "additionalProperties": false
+}

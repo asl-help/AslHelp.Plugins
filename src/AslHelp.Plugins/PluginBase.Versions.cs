@@ -44,7 +44,7 @@ public abstract partial class PluginBase
     {
         var memory = Memory;
 
-        return Unwrap(_versions!.Hash(module is null ? memory.MainModule : memory.GetModule(module)));
+        return Unwrap((module is null ? memory.MainModule : memory.GetModule(module)).Module.GetFileHash());
     }
 
     /// <summary>

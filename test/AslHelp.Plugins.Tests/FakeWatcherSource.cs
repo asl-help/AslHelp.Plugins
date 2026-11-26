@@ -16,10 +16,15 @@ internal sealed class FakeWatcherSource<T>(T? value) : IWatcherSource
     /// </summary>
     public List<FakeWatcher<T>> Created { get; } = [];
 
+    /// <summary>
+    ///     Gets or sets the error that the reads of every watcher created after the set fail with.
+    /// </summary>
+    public ResultError? Error { get; set; }
+
     /// <inheritdoc/>
     public Watcher CreateWatcher(ITickCounter ticks)
     {
-        FakeWatcher<T> watcher = new(ticks) { Value = value };
+        FakeWatcher<T> watcher = new(ticks) { ReadError = Error, Value = value };
         Created.Add(watcher);
 
         return watcher;
