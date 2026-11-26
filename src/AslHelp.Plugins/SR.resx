@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AlertCaption" xml:space="preserve">
+    <value>LiveSplit | {0}</value>
+  </data>
+  <data name="AlertGameTime" xml:space="preserve">
+    <value>The auto splitter of {0} uses Game Time. Switch the timer to Game Time?</value>
+  </data>
+  <data name="AlertLoadless" xml:space="preserve">
+    <value>The auto splitter of {0} removes loads from Game Time. Switch the timer to Game Time?</value>
+  </data>
+  <data name="AlertRealTime" xml:space="preserve">
+    <value>The auto splitter of {0} uses Real Time. Switch the timer to Real Time?</value>
+  </data>
+  <data name="GameAccessDenied" xml:space="preserve">
+    <value>Can't open process {0}. Access is denied. A game that runs as admin needs LiveSplit to run as admin too.</value>
+  </data>
+  <data name="GameNotConnected" xml:space="preserve">
+    <value>LiveSplit isn't connected to the game. Use the engine in init {} or later.</value>
+  </data>
+  <data name="GameNotOpened" xml:space="preserve">
+    <value>Can't open process {0}. {1}.</value>
+  </data>
+  <data name="HostLiveSplitNotFound" xml:space="preserve">
+    <value>Can't find the LiveSplit timer window. The plugin only runs inside LiveSplit.</value>
+  </data>
+  <data name="HostMemberNotFound" xml:space="preserve">
+    <value>Can't find {0}.{1} in LiveSplit. This LiveSplit version isn't supported.</value>
+  </data>
+  <data name="HostNotInScript" xml:space="preserve">
+    <value>The plugin only works in a script action, like startup {}.</value>
+  </data>
+  <data name="HostScriptNotFound" xml:space="preserve">
+    <value>Can't find the script that loaded the plugin in the layout or the splits.</value>
+  </data>
+  <data name="InitializeOutsideStartup" xml:space="preserve">
+    <value>Initialize() only works in startup {{}}, not in {0}.</value>
+  </data>
+  <data name="InitializeTwice" xml:space="preserve">
+    <value>Initialize() already ran. Call it once, in startup {}.</value>
+  </data>
+  <data name="LogFileInvalidLevel" xml:space="preserve">
+    <value>Unknown log level {0}. Use 1 of {1}.</value>
+  </data>
+  <data name="LogFileLineCounts" xml:space="preserve">
+    <value>maxLines {0} and linesToErase {1} don't fit. Use maxLines 1 or more and linesToErase 1 to maxLines.</value>
+  </data>
+  <data name="LogFileNotOpened" xml:space="preserve">
+    <value>Can't open the log file {0}. {1}</value>
+  </data>
+  <data name="LogFileOutsideScriptFolder" xml:space="preserve">
+    <value>Can't write the log file {0}. Log files have to be in the script folder {1}.</value>
+  </data>
+  <data name="MainModuleNotListed" xml:space="preserve">
+    <value>Can't find the main module. Windows didn't list any module of the game.</value>
+  </data>
+  <data name="MemoryClosed" xml:space="preserve">
+    <value>The game process changed. Get Memory again in init {}.</value>
+  </data>
+  <data name="ModuleNotFound" xml:space="preserve">
+    <value>Module {0} isn't loaded.</value>
+  </data>
+  <data name="NotInitialized" xml:space="preserve">
+    <value>The plugin isn't initialized. Call Initialize() in startup {} first.</value>
+  </data>
+  <data name="OptionsDefaultsSource" xml:space="preserve">
+    <value>the default options</value>
+  </data>
+  <data name="OptionsDefaultsSubject" xml:space="preserve">
+    <value>The defaults</value>
+  </data>
+  <data name="OptionsFileNotFound" xml:space="preserve">
+    <value>Can't find the options file {0}.</value>
+  </data>
+  <data name="OptionsFileSubject" xml:space="preserve">
+    <value>The file</value>
+  </data>
+  <data name="OptionsInvalid" xml:space="preserve">
+    <value>Can't read options from {0}. {1}</value>
+  </data>
+  <data name="OptionsKeyTaken" xml:space="preserve">
+    <value>{1} has the option {0}, which {2} already has.</value>
+  </data>
+  <data name="OptionsNotAnObject" xml:space="preserve">
+    <value>Can't read options from {0}. The options have to be 1 JSON object.</value>
+  </data>
+  <data name="OptionsNotOptions" xml:space="preserve">
+    <value>Initialize() takes the path of an options file or an object with options, not {0}.</value>
+  </data>
+  <data name="OptionsObjectSource" xml:space="preserve">
+    <value>the Initialize() object</value>
+  </data>
+  <data name="OptionsObjectSubject" xml:space="preserve">
+    <value>The object</value>
+  </data>
+  <data name="OptionsSchemaConflict" xml:space="preserve">
+    <value>Can't merge the schema key {0} of {1}. An earlier part writes a different value.</value>
+  </data>
+  <data name="OptionsSchemaTitle" xml:space="preserve">
+    <value>Plugin options</value>
+  </data>
+  <data name="OptionsUnknownKey" xml:space="preserve">
+    <value>Unknown option {1} in {0}. Use 1 of {2}.</value>
+  </data>
+  <data name="ScanInvalidSignature" xml:space="preserve">
+    <value>Can't read the signature {0}. Write each byte as 2 hex digits or ??, like 48 8B ?? 05.</value>
+  </data>
+  <data name="ScanNotFoundInModule" xml:space="preserve">
+    <value>Can't find the signature {0} in module {1}.</value>
+  </data>
+  <data name="ScanNotFoundInRange" xml:space="preserve">
+    <value>Can't find the signature {0} in the {2} bytes at {1}.</value>
+  </data>
+  <data name="SettingColumnCount" xml:space="preserve">
+    <value>Settings.Add() tables take 1 to 5 columns ({1}), not {0}.</value>
+  </data>
+  <data name="SettingDuplicateId" xml:space="preserve">
+    <value>Setting {0} already exists.</value>
+  </data>
+  <data name="SettingsOutsideStartup" xml:space="preserve">
+    <value>Settings.Add() only works in startup {{}}, not in {0}.</value>
+  </data>
+  <data name="SettingUnknownParent" xml:space="preserve">
+    <value>Can't add setting {0}. Its parent {1} doesn't exist yet.</value>
+  </data>
+  <data name="SettingWrongCell" xml:space="preserve">
+    <value>Settings.Add() row {0}: {1} has to be {2}, not {3}.</value>
+  </data>
+  <data name="ShutDown" xml:space="preserve">
+    <value>The plugin can't read the game or open log files after shutdown {}.</value>
+  </data>
+  <data name="VersionFileNotRead" xml:space="preserve">
+    <value>Can't hash {0}. {1}</value>
+  </data>
+  <data name="VersionHashInvalid" xml:space="preserve">
+    <value>Version {0} needs a SHA256 hash with 64 hex digits, not {1}.</value>
+  </data>
+  <data name="VersionModulePathUnknown" xml:space="preserve">
+    <value>Can't hash module {0}. Windows didn't return its path.</value>
+  </data>
+  <data name="VersionNoEntries" xml:space="preserve">
+    <value>Can't detect the version. The versions option is empty.</value>
+  </data>
+  <data name="VersionNoHashOrMemorySize" xml:space="preserve">
+    <value>Version {0} needs a hash or a memorySize.</value>
+  </data>
+  <data name="WatcherNotFound" xml:space="preserve">
+    <value>Can't find a watcher called {0}. Register it in init {{}} first.</value>
+  </data>
+  <data name="WatcherValueInvalid" xml:space="preserve">
+    <value>Watchers only take a Watcher or an IWatcherSource, not a {0}.</value>
+  </data>
+  <data name="WatchPointerType" xml:space="preserve">
+    <value>Can't watch an {0}. Its size depends on the game, so read it with Memory.ReadPointer.</value>
+  </data>
+</root>

@@ -5,6 +5,19 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
+  <!-- AslHelp packages. -->
+  <ItemGroup>
+    <PackageVersion Include="AslHelp.Engines" Version="0.0.0-alpha.0.30" />
+    <PackageVersion Include="AslHelp.Memory" Version="0.1.0-alpha.1" />
+    <PackageVersion Include="AslHelp.Memory.Remote" Version="0.1.0-alpha.1" />
+    <PackageVersion Include="AslHelp.Shared" Version="0.1.0-alpha.2" />
+  </ItemGroup>
+
+  <!-- Shared package versions. -->
+  <ItemGroup>
+    <PackageVersion Include="System.Text.Json" Version="10.0.13" />
+  </ItemGroup>
+
   <!-- Test package versions. -->
   <ItemGroup>
     <PackageVersion Include="coverlet.collector" Version="10.1.0" />
@@ -23,6 +36,12 @@
 
   <PropertyGroup>
     <MeziantouPolyfill_IncludedPolyfills>
+      M:System.ArgumentNullException.ThrowIfNull(System.Object,System.String);
+      M:System.Convert.ToHexStringLower(System.Byte[]);
+      M:System.Convert.ToHexStringLower(System.Byte[],System.Int32,System.Int32);
+      T:System.Diagnostics.CodeAnalysis.NotNullAttribute;
+      T:System.Runtime.CompilerServices.CallerArgumentExpressionAttribute;
+      T:System.Runtime.CompilerServices.IsExternalInit;
     </MeziantouPolyfill_IncludedPolyfills>
   </PropertyGroup>
 

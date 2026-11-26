@@ -8,8 +8,16 @@
     <File Path="global.json" />
   </Folder>
 
+  <Folder Name="/src/">
+    <Project Path="src/AslHelp.Plugins/AslHelp.Plugins.csproj" />
+  </Folder>
+
   <Folder Name="/eng/">
     <File Path="eng/CheckEncoding.cs" />
+  </Folder>
+
+  <Folder Name="/test/">
+    <Project Path="test/AslHelp.Plugins.Tests/AslHelp.Plugins.Tests.csproj" />
   </Folder>
 
 </Solution>
