@@ -100,7 +100,7 @@ public sealed class PluginBaseAlertTests
 
         _plugin!.AlertGameTime();
 
-        Assert.That(trace.Texts, Is.EqualTo(["[info] [Live] timing method: GameTime"]));
+        Assert.That(trace.Texts, Is.EqualTo(["[info] [asl-help] timing method: GameTime"]));
     }
 
     // Loadless also switches to game time, so after a yes to game time it skips the question.

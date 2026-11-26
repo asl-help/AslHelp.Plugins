@@ -55,10 +55,10 @@ shutdown
 
 - `Current`, `Old`, `Changed`, `Enabled`, `UpdateInterval` and `Reset()`.
 - `OnChanged` after a cast to `MemoryWatcher<int>` or `StringWatcher`.
-- `FailAction`: `DontUpdate` (default) keeps the last value when a read fails, `SetZeroOrNull` sets 0 or `null`.
+- `FailAction`: `SetZeroOrNull` (default for a chain or a watcher of the plugin) sets 0 or `null` when a read fails, `DontUpdate` keeps the last value. A plain LiveSplit watcher keeps its own default, `DontUpdate`.
 - `Current` is 0 or `null` until the 1st read that works.
 
-`Watchers` also has `ResetAll()` like a LiveSplit list, `Count` and `foreach` in the order of the 1st set. Only `vars.Helper.Update()` updates them. Setting a name again replaces its watcher. The plugin also removes the watchers when the game process changes, so a script without `Exit()` still works.
+`Watchers` also has `ResetAll()` like a LiveSplit list, `Count` and `foreach` in the order of the 1st set. Only `vars.Helper.Update()` updates them. When a watcher throws, the other watchers still update and `Update()` throws its error after them. Setting a name again replaces its watcher. The plugin also removes the watchers when the game process changes, so a script without `Exit()` still works.
 
 The watchers of the plugin also work in a LiveSplit `MemoryWatcherList` of the script, next to the watchers of LiveSplit. `Watch(chain)` gives the watcher of a chain for such a list. Each `Update` of a plugin watcher is 1 read, so a script with its own list doesn't need `vars.Helper.Update()`:
 
@@ -248,7 +248,7 @@ The path starts at an offset into the main module, an offset into a module or an
 
 The length of a string is in bytes for `ASCII` and `UTF8` and in chars for `UTF16`. `AutoDetect` counts in the unit of the encoding it picks, so 64 reads 128 bytes when it picks UTF-16. `game.ReadString` of LiveSplit counts bytes, so its 64 for a UTF-16 string is 32 here. With `AutoDetect`, pass the most chars the string can have.
 
-A watcher finds its module once, so a module that isn't loaded yet fails in the line that creates the watcher. A read that fails keeps the last value, like in LiveSplit. Set `FailAction` to `SetZeroOrNull` to clear it. Give a pointer watcher in a list of the script a `Name`, so its log lines show which one failed.
+A watcher finds its module once, so a module that isn't loaded yet fails in the line that creates the watcher. A read that fails sets the value to 0 or `null`. Set `FailAction` to `DontUpdate` to keep the last value, like in LiveSplit. Give a pointer watcher in a list of the script a `Name`, so its log lines show which one failed.
 
 ## Memory
 
@@ -326,7 +326,7 @@ init
 | `Changed` | true when a line arrived |
 | `Contains("loaded")` | true when a line of the latest update contains the text |
 
-A file that got shorter gets read from the top again. Every file gets read from the top again when the game process changes. The same file returns the same watcher.
+A file that got shorter gets read from the top again, like the new log of a game that started again. The same file returns the same watcher.
 
 ## Options
 
@@ -364,11 +364,11 @@ A parent comes before its children and an id can only be added once. A parent ca
 
 | Call | What it does |
 |---|---|
-| `vars.Log(value)` | Writes `[info] [Game] value` to the LiveSplit log, the same place `print` writes to. `Initialize` sets it. |
-| `vars.LogFormat("hp: {0}", hp)` | Same with a format string. |
+| `vars.Log(value)` | Writes `[info] [Game] value` to the LiveSplit log, the same place `print` writes to. `Initialize` sets it. The text is `value.ToString()` and `null` is an empty line. |
+| `vars.LogFormat("hp: {0}", hp)` | Same with a format string. It writes a number like `1.5` on every Windows language. |
 | `LogToFile(path, logLevel, maxLines, linesToErase)` | Adds a log file in the folder of the script. Every argument is optional. The file erases its oldest lines when it grows past `maxLines`. |
 
-`vars.Helper.Log` and `vars.Helper.LogFormat` work too. An error in a script action shows the frames of the code that threw instead of the frames of LiveSplit. The log files of the script get the error too. A script with log files needs `Shutdown()` in `shutdown {}`. Without it the files stay open until LiveSplit closes.
+`vars.Helper.Log` and `vars.Helper.LogFormat` work too. The plugin writes its own lines under `[asl-help]`, like `[info] [asl-help] version: 1.0`. With `logLevel` at `trace`, a line of the script ends with its action and its line in the script, like `[info] [Game] hp: 5 (update @ Game.asl:42)`. An error in a script action shows the frames of the code that threw instead of the frames of LiveSplit. The log files of the script get the error too. A script with log files needs `Shutdown()` in `shutdown {}`. Without it the files stay open until LiveSplit closes.
 
 ## Timer
 
@@ -384,6 +384,6 @@ A parent comes before its children and an id can only be added once. A parent ca
 
 `AslHelp.Plugins` is the base the engine plugins build on. An engine plugin derives from `PluginBase` and attaches its own surface through `IEngine<TSurface>` and `AttachedEngine<TSurface>`. It adds its own options with `AddOptions<TOptions>()` in its constructor and reads them from the returned part after `Initialize`. The surface attaches on the 1st use per game process and throws until the attach works, so `init {}` runs again until the game is ready.
 
-`AslHelp.Plugins.Members` lets a script write the paths of an engine library as code. `new MemberChain(path)` takes any `IMemberPath` of [AslHelp.Engines](https://github.com/asl-help/AslHelp.Engines) and gives `root.A.B`, `[2]`, `["key"]` and `.Count`. A script assigns a chain to `Watchers["name"]` or passes it to `Watch` or `Read`. `DynamicMembers` is the base for any other value whose members a script writes by name, like a package whose classes are its members. `StructMembers` gives the members of a `StructValue` by name. A struct value or an `Address` that reaches a script through `current` or a member of `DynamicMembers` turns into `StructMembers` or an `IntPtr`, also inside an array, a set or a map. A surface gives an `Address` to a script as `(IntPtr)address`. An engine plugin writes a warning with the protected `Log(LogLevel, value)`.
+`AslHelp.Plugins.Members` lets a script write the paths of an engine library as code. `new MemberChain(path)` takes any `IMemberPath` of [AslHelp.Engines](https://github.com/asl-help/AslHelp.Engines) and gives `root.A.B`, `[2]`, `["key"]` and `.Count`. A script assigns a chain to `Watchers["name"]` or passes it to `Watch` or `Read`. `DynamicMembers` is the base for any other value whose members a script writes by name, like a package whose classes are its members. `StructMembers` gives the members of a `StructValue` by name. A struct value or an `Address` that reaches a script through `current` or a member of `DynamicMembers` turns into `StructMembers` or an `IntPtr`, also inside an array, a set or a map. A surface gives an `Address` to a script as `(IntPtr)address`. An engine plugin writes a warning under `[asl-help]` with the protected `Log(LogLevel, value)`.
 
 The plugins compile against the master branch of LiveSplit in the submodule `lib/LiveSplit`. After a clone, run `git submodule update --init lib/LiveSplit` and `git -C lib/LiveSplit submodule update --init lib/SpeedrunComSharp components/LiveSplit.ScriptableAutoSplit` before the 1st build. The base doesn't pass its LiveSplit references on, so an engine plugin that calls the watcher or read methods of the base needs its own reference to `LiveSplit.Core` for `ReadStringType` and the watcher types.

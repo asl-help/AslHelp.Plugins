@@ -49,7 +49,7 @@ public sealed class PluginBaseVersionTests
         {
             Assert.That(first, Is.EqualTo("1.0"));
             Assert.That(second, Is.EqualTo("1.0"));
-            Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] version: 1.0"]));
+            Assert.That(_trace!.Texts, Is.EqualTo(["[info] [asl-help] version: 1.0"]));
         }
     }
 
@@ -129,9 +129,9 @@ public sealed class PluginBaseVersionTests
             Assert.That(second, Is.Empty);
             Assert.That(_trace!.Texts, Is.EqualTo(
             [
-                "[info] [Game] version: none",
-                "[info] [Game] hash: " + HashOf(main.FileName),
-                "[info] [Game] memory size: " + main.ModuleMemorySize,
+                "[info] [asl-help] version: none",
+                "[info] [asl-help] hash: " + HashOf(main.FileName),
+                "[info] [asl-help] memory size: " + main.ModuleMemorySize,
             ]));
         }
     }
@@ -148,7 +148,7 @@ public sealed class PluginBaseVersionTests
         plugin.Update();
         _ = plugin.Version;
 
-        Assert.That(_trace!.Texts.Count(static line => line == "[info] [Game] version: 1.0"), Is.EqualTo(2));
+        Assert.That(_trace!.Texts.Count(static line => line == "[info] [asl-help] version: 1.0"), Is.EqualTo(2));
     }
 
     // The miss belongs to 1 process too, so a new process that still doesn't match logs the hash and the size again.
@@ -163,7 +163,7 @@ public sealed class PluginBaseVersionTests
         plugin.Update();
         _ = plugin.Version;
 
-        Assert.That(_trace!.Texts.Count(static line => line == "[info] [Game] version: none"), Is.EqualTo(2));
+        Assert.That(_trace!.Texts.Count(static line => line == "[info] [asl-help] version: none"), Is.EqualTo(2));
     }
 
     // A version with a module checks the hash of that file, so the same hash on the main module doesn't match.

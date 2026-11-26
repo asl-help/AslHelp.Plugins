@@ -116,6 +116,7 @@ public sealed class PluginBaseWatcherCheckTests
     {
         FakeWatcherSource<int> source = new(5);
         _plugin!.Watchers["hp"] = source;
+        ((MemoryWatcher)_plugin.Watchers["hp"]).FailAction = MemoryWatcher.ReadFailAction.DontUpdate;
         Dictionary<string, object?> current = [];
 
         RunTicks(_plugin.Watchers, current, 1);
@@ -129,13 +130,12 @@ public sealed class PluginBaseWatcherCheckTests
         }
     }
 
-    // SetZeroOrNull clears the value and logs the reason once like DontUpdate.
+    // A watcher starts with SetZeroOrNull, which clears the value and logs the reason once like DontUpdate.
     [Test]
     public void Update_AFailingWatcherWithSetZeroOrNull_LogsTheReasonAndClearsTheValue()
     {
         FakeWatcherSource<int> source = new(5);
         _plugin!.Watchers["hp"] = source;
-        ((MemoryWatcher)_plugin.Watchers["hp"]).FailAction = MemoryWatcher.ReadFailAction.SetZeroOrNull;
         Dictionary<string, object?> current = [];
 
         RunTicks(_plugin.Watchers, current, 1);

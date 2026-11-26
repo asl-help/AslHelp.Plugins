@@ -29,6 +29,9 @@ public sealed class PluginWatcher : MemoryWatcher
         : base(IntPtr.Zero)
     {
         _reader = new(ticks, watcher, log);
+
+        // Clear the value of a failed read, so a script doesn't split on the value of an object that is gone.
+        FailAction = ReadFailAction.SetZeroOrNull;
     }
 
     /// <summary>

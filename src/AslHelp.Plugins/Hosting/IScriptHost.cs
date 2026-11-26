@@ -11,6 +11,14 @@ namespace AslHelp.Plugins.Hosting;
 internal interface IScriptHost
 {
     /// <summary>
+    ///     Gets the action and the line of the script that called the plugin.
+    /// </summary>
+    /// <remarks>
+    ///     Reads the line numbers of every frame on the stack, so it costs much more than <see cref="CurrentAction"/>.
+    /// </remarks>
+    ScriptCallSite CallSite { get; }
+
+    /// <summary>
     ///     Gets the action the script runs right now, like <c>startup</c> or <c>init</c>. Returns <c>unknown</c> outside of an action.
     /// </summary>
     string CurrentAction { get; }

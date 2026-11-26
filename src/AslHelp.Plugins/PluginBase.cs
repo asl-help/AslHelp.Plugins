@@ -331,7 +331,11 @@ public abstract partial class PluginBase
     /// <summary>
     ///     Writes a value as 1 information line under the game name.
     /// </summary>
-    /// <param name="value">The value, formatted with the invariant culture.</param>
+    /// <remarks>
+    ///     With the <c>logLevel</c> option or a log file at <c>trace</c>, the line ends with the action and the line of the
+    ///     script, like <c>(update @ Game.asl:42)</c>.
+    /// </remarks>
+    /// <param name="value">The value as its <see cref="object.ToString"/>. <see langword="null"/> writes an empty line.</param>
     /// <exception cref="InvalidOperationException">
     ///     <see cref="Initialize()"/> didn't run yet.
     /// </exception>
@@ -339,16 +343,19 @@ public abstract partial class PluginBase
     {
         ThrowIfNotInitialized();
 
-        _log!.Write(LogLevel.Information, value);
+        _log!.WriteScript(value);
     }
 
     /// <summary>
     ///     Writes a formatted information line under the game name.
     /// </summary>
     /// <param name="format">The composite format string, like <c>"hp: {0}"</c>.</param>
-    /// <param name="args">The values to format with the invariant culture.</param>
+    /// <param name="args">
+    ///     The values to format with the invariant culture. A <see langword="null"/> array is an empty one, because a script
+    ///     that passes a single <see langword="null"/> value passes it as the array.
+    /// </param>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="format"/> or <paramref name="args"/> is <see langword="null"/>.
+    ///     <paramref name="format"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="FormatException">
     ///     <paramref name="format"/> isn't a valid composite format string for <paramref name="args"/>.
@@ -356,13 +363,12 @@ public abstract partial class PluginBase
     /// <exception cref="InvalidOperationException">
     ///     <see cref="Initialize()"/> didn't run yet.
     /// </exception>
-    public void LogFormat(string format, params object?[] args)
+    public void LogFormat(string format, params object?[]? args)
     {
         ArgumentNullException.ThrowIfNull(format);
-        ArgumentNullException.ThrowIfNull(args);
         ThrowIfNotInitialized();
 
-        _log!.WriteFormat(LogLevel.Information, format, args);
+        _log!.WriteScriptFormat(format, args ?? []);
     }
 
     /// <summary>
@@ -398,8 +404,7 @@ public abstract partial class PluginBase
     /// </summary>
     /// <remarks>
     ///     The watcher is a LiveSplit <c>MemoryWatcher</c> whose <c>Current</c> is the last whole line. <see cref="Update"/> updates
-    ///     it. The same file returns the same watcher. The watcher reads the file from the top again when the game process changes,
-    ///     because most games write a new log on each launch.
+    ///     it. The same file returns the same watcher. The watcher keeps its place in the file when the game process changes.
     /// </remarks>
     /// <param name="path">The path of the file, relative to the folder of the script.</param>
     /// <returns>
@@ -447,7 +452,8 @@ public abstract partial class PluginBase
     ///     The watchers update in 1 round on 1 tick, so chains that share the start of their path read it once. A watcher of the
     ///     round ignores the next update outside the round, like <c>UpdateAll(game)</c> of a list of the script after it.
     ///     The plugin watchers log why a read failed once per reason, like <c>watcher hp: reason</c>. They log <c>watcher hp: ok</c>
-    ///     when the watcher reads again.
+    ///     when the watcher reads again. A watcher that throws doesn't stop the other watchers. The call throws the 1st exception
+    ///     again once every watcher updated.
     ///     Also writes a <see langword="null"/> <see cref="Game"/> to LiveSplit and connects to a game process that changed.
     ///     Without a game it only updates the file watchers.
     /// </remarks>
@@ -471,14 +477,19 @@ public abstract partial class PluginBase
         _ticks.BeginRound();
         try
         {
-            if (_process is { } game)
+            try
             {
-                _watchers!.UpdateAll(game);
+                if (_process is { } game)
+                {
+                    _watchers!.UpdateAll(game);
+                }
             }
-
-            foreach (var fileWatcher in _fileWatchers)
+            finally
             {
-                _ = fileWatcher.Update(_process);
+                foreach (var fileWatcher in _fileWatchers)
+                {
+                    _ = fileWatcher.Update(_process);
+                }
             }
         }
         finally
@@ -575,10 +586,10 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
-    ///     Writes a value as 1 line at a level under the game name, like a warning of an engine plugin.
+    ///     Writes a value as 1 line at a level under <c>asl-help</c>, like a warning of an engine plugin.
     /// </summary>
     /// <param name="level">The level of the line.</param>
-    /// <param name="value">The value, formatted with the invariant culture.</param>
+    /// <param name="value">The value, formatted with the invariant culture. <see langword="null"/> writes an empty line.</param>
     /// <exception cref="InvalidOperationException">
     ///     <see cref="Initialize()"/> didn't run yet.
     /// </exception>
@@ -633,7 +644,7 @@ public abstract partial class PluginBase
         var versions = Unwrap(GameVersions.Create(options.Versions));
         string gameName = options.GameName ?? Path.GetFileNameWithoutExtension(scriptPath);
         var level = Choice.Parse<LogLevel>(options.LogLevel, SR.OptionsObjectSubject, "logLevel");
-        PluginLog log = new(gameName, level, _scriptFolder);
+        PluginLog log = new(gameName, level, _scriptFolder, _scriptHost);
 
         // Close the opened files on every failure, also when LiveSplit throws.
         try
@@ -721,15 +732,6 @@ public abstract partial class PluginBase
 
     private void Detach()
     {
-        // Restart only after a game, so a watcher of startup {} doesn't read the old lines on the 1st connect.
-        if (_process is not null)
-        {
-            foreach (var fileWatcher in _fileWatchers)
-            {
-                fileWatcher.Restart();
-            }
-        }
-
         _memory?.Close();
         _memory = null;
         _openError = null;

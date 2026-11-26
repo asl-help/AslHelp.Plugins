@@ -70,7 +70,8 @@ public sealed class PluginBaseLogTests
         Assert.That(_trace!.Lines, Has.Count.EqualTo(written ? 1 : 0));
     }
 
-    // An engine plugin writes a warning through the protected Log, so it reaches the trace and the log file at that level.
+    // An engine plugin writes a warning through the protected Log, so it reaches the trace and the log file at that level
+    // under asl-help and not under the game name.
     [Test]
     public void Log_WithALevel_WritesTheLineAtThatLevel()
     {
@@ -82,10 +83,10 @@ public sealed class PluginBaseLogTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(_trace!.Lines, Is.EqualTo([(TraceEventType.Warning, "[warn] [Game] engine warning: guessed")]));
+            Assert.That(_trace!.Lines, Is.EqualTo([(TraceEventType.Warning, "[warn] [asl-help] engine warning: guessed")]));
             Assert.That(
                 File.ReadAllText(Path.Combine(_folder, "scripts", "run.log")),
-                Does.Contain("[warn] [Game] engine warning: guessed").And.Not.Contain("hidden"));
+                Does.Contain("[warn] [asl-help] engine warning: guessed").And.Not.Contain("hidden"));
         }
     }
 
@@ -311,7 +312,7 @@ public sealed class PluginBaseLogTests
         _plugin.WatchFile("missing.log");
         _plugin.Shutdown();
 
-        Assert.That(File.ReadAllText(Path.Combine(_folder, "scripts", "run.log")), Does.Contain("[warn] [Game] file missing: "));
+        Assert.That(File.ReadAllText(Path.Combine(_folder, "scripts", "run.log")), Does.Contain("[warn] [asl-help] file missing: "));
     }
 
     // The lines of an earlier script load count toward maxLines.
@@ -360,20 +361,86 @@ public sealed class PluginBaseLogTests
         Assert.That(File.ReadAllLines(Path.Combine(_folder, "scripts", "run.log")).Single(), Does.EndWith(" " + value));
     }
 
-    // A null value is the text null, not an empty line.
+    // A null value is an empty line, like print("") of a script. A line of the plugin does the same.
     [Test]
-    public void Log_WithNull_WritesNull()
+    public void Log_WithNull_WritesAnEmptyLine()
     {
         _plugin!.Initialize();
 
         _plugin.Log(null);
+        _plugin.LogAt(LogLevel.Warning, null);
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] null"]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] ", "[warn] [asl-help] "]));
     }
 
-    // A German Windows writes 1,5, so the plugin formats with the invariant culture.
+    // A call from outside of an action, like a thread the script started, doesn't have a line.
     [Test]
-    public void Log_UnderAGermanCulture_UsesTheInvariantCulture()
+    public void Log_AtTheTraceLevelOutsideOfAnAction_EndsWithUnknownAndTheScript()
+    {
+        _plugin!.Initialize(new { logLevel = "trace" });
+        _host.CurrentAction = "unknown";
+
+        _plugin.Log("hp: 5");
+
+        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] hp: 5 (unknown @ Game.asl)"]));
+    }
+
+    // At the trace level a line of the script ends with the action and the line of the script. A line of the plugin doesn't.
+    [Test]
+    public void Log_AtTheTraceLevel_EndsWithTheActionAndTheLineOfTheScript()
+    {
+        _plugin!.Initialize(new { logLevel = "trace" });
+        _host.CurrentAction = "update";
+        _host.CurrentLine = 42;
+
+        _plugin.Log("hp: 5");
+        _plugin.LogFormat("hp: {0}", 6);
+        _plugin.LogAt(LogLevel.Warning, "engine warning: guessed");
+
+        Assert.That(_trace!.Texts, Is.EqualTo(
+        [
+            "[info] [Game] hp: 5 (update @ Game.asl:42)",
+            "[info] [Game] hp: 6 (update @ Game.asl:42)",
+            "[warn] [asl-help] engine warning: guessed",
+        ]));
+    }
+
+    // A log file at the trace level gets the place too, while the LiveSplit log at its own level stays plain.
+    [Test]
+    public void Log_WithALogFileAtTheTraceLevel_WritesThePlaceToTheFileOnly()
+    {
+        _plugin!.Initialize();
+        _host.CurrentAction = "split";
+        _host.CurrentLine = 7;
+
+        _plugin.LogToFile("run.log", "trace");
+        _plugin.Log("hp: 5");
+        _plugin.Shutdown();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] hp: 5"]));
+            Assert.That(
+                File.ReadAllText(Path.Combine(_folder, "scripts", "run.log")),
+                Does.Contain("[info] [Game] hp: 5 (split @ Game.asl:7)"));
+        }
+    }
+
+    // The place costs a stack trace with line numbers, so a log without a trace sink doesn't read it.
+    [Test]
+    public void Log_BelowTheTraceLevel_DoesntReadThePlace()
+    {
+        _plugin!.Initialize(new { logLevel = "debug" });
+
+        _plugin.Log("hp: 5");
+
+        Assert.That(_host.CallSiteReads, Is.Zero);
+    }
+
+    // A German Windows writes 1,5 for Log, like print(value.ToString()) of a script. LogFormat formats with the invariant
+    // culture.
+    [Test]
+    public void Log_UnderAGermanCulture_WritesTheValueLikeToString()
     {
         var culture = CultureInfo.CurrentCulture;
         _plugin!.Initialize();
@@ -389,7 +456,7 @@ public sealed class PluginBaseLogTests
             CultureInfo.CurrentCulture = culture;
         }
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] 1.5", "[info] [Game] mp: 2.5"]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] 1,5", "[info] [Game] mp: 2.5"]));
     }
 
     // vars.LogFormat with only a format binds the empty params array through dynamic.
@@ -402,6 +469,19 @@ public sealed class PluginBaseLogTests
         logFormat("start");
 
         Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] start"]));
+    }
+
+    // A script that passes a single null value passes it as the params array, so a null array is an empty one.
+    [Test]
+    public void LogFormat_WithANullArray_WritesTheFormat()
+    {
+        _plugin!.Initialize();
+        dynamic logFormat = _host.Vars["LogFormat"]!;
+
+        _plugin.LogFormat("start", null);
+        logFormat("split", null);
+
+        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] start", "[info] [Game] split"]));
     }
 
     // A placeholder past the arguments is a mistake in the script, so the call throws.

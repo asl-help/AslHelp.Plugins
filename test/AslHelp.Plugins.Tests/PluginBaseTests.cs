@@ -644,9 +644,9 @@ public sealed class PluginBaseTests
         }
     }
 
-    // The new game wrote a longer log before the next tick, so only a restart at the top reads its 1st line whole.
+    // A game that appends to the log of its last run doesn't get the old lines read again after the process changed.
     [Test]
-    public void WatchFile_AfterTheGameProcessChanged_ReadsTheFileFromTheTop()
+    public void WatchFile_AfterTheGameProcessChanged_KeepsThePosition()
     {
         string folder = Path.Combine(Path.GetTempPath(), "AslHelp.Plugins.Tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -660,11 +660,11 @@ public sealed class PluginBaseTests
         {
             _ = plugin.Memory;
             var watcher = plugin.WatchFile("game.log");
-            File.WriteAllText(path, "new 1\nnew 2 is longer\n");
+            File.AppendAllText(path, "new\n");
             host.Game = CurrentProcess();
             plugin.Update();
 
-            Assert.That(watcher.Lines, Is.EqualTo(["new 1", "new 2 is longer"]));
+            Assert.That(watcher.Lines, Is.EqualTo(["new"]));
         }
         finally
         {

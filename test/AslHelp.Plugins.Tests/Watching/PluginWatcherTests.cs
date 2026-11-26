@@ -147,12 +147,13 @@ public sealed class PluginWatcherTests
         }
     }
 
-    // DontUpdate is the default of LiveSplit, so a failed read keeps both values and the same value after it isn't a change.
+    // DontUpdate keeps both values on a failed read, so the same value after it isn't a change.
     [Test]
     public void Update_AFailedReadWithDontUpdate_KeepsBothValues()
     {
         FakeWatcherSource<int> source = new(1);
         var watcher = _plugin!.Watch(source);
+        watcher.FailAction = MemoryWatcher.ReadFailAction.DontUpdate;
         _ = watcher.Update(_game!);
         source.Created[0].Value = 2;
         _ = watcher.Update(_game!);
@@ -165,7 +166,6 @@ public sealed class PluginWatcherTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(watcher.FailAction, Is.EqualTo(MemoryWatcher.ReadFailAction.DontUpdate));
             Assert.That(failed, Is.False);
             Assert.That(afterFail, Is.EqualTo((2, 1, false)));
             Assert.That(recovered, Is.False);
@@ -173,13 +173,13 @@ public sealed class PluginWatcherTests
         }
     }
 
-    // SetZeroOrNull moves the last value to Old and sets null. The next failed read doesn't change it again and a good read does.
+    // A watcher starts with SetZeroOrNull, which moves the last value to Old and sets null. The next failed read doesn't change it
+    // again and a good read does.
     [Test]
     public void Update_AFailedReadWithSetZeroOrNull_ClearsCurrentAndKeepsOld()
     {
         FakeWatcherSource<int> source = new(5);
         var watcher = _plugin!.Watch(source);
-        watcher.FailAction = MemoryWatcher.ReadFailAction.SetZeroOrNull;
         _ = watcher.Update(_game!);
 
         source.Created[0].ReadError = new FakeError("The pointer is 0.");
@@ -191,6 +191,7 @@ public sealed class PluginWatcherTests
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(watcher.FailAction, Is.EqualTo(MemoryWatcher.ReadFailAction.SetZeroOrNull));
             Assert.That(cleared, Is.True);
             Assert.That(afterClear, Is.EqualTo((null as object, 5 as object)));
             Assert.That(clearedAgain, Is.False);
@@ -205,7 +206,6 @@ public sealed class PluginWatcherTests
     {
         var root = _blocks.AllocatePointer(_blocks.Allocate(BitConverter.GetBytes(5)));
         var watcher = _plugin!.Watch<int>(root, 0);
-        watcher.FailAction = MemoryWatcher.ReadFailAction.SetZeroOrNull;
         _ = watcher.Update(_game!);
 
         Marshal.WriteIntPtr(root, IntPtr.Zero);

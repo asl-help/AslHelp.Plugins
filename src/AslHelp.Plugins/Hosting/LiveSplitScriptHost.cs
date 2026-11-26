@@ -36,6 +36,24 @@ internal sealed class LiveSplitScriptHost : IScriptHost
     ///     The 1st use isn't in a script action, the plugin doesn't run in LiveSplit or LiveSplit changed a private field the host
     ///     reads.
     /// </exception>
+    public ScriptCallSite CallSite
+    {
+        get
+        {
+            // LiveSplit compiles an action with a #line directive and a PDB, so the frame has the line of the script file.
+            var frame = CompiledScriptFrame(withLines: true);
+            var module = frame?.GetMethod()?.Module;
+            Resolve(module);
+
+            return new(ActionOf(module), frame?.GetFileLineNumber() ?? 0);
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <exception cref="InvalidOperationException">
+    ///     The 1st use isn't in a script action, the plugin doesn't run in LiveSplit or LiveSplit changed a private field the host
+    ///     reads.
+    /// </exception>
     public string CurrentAction
     {
         get
@@ -43,7 +61,7 @@ internal sealed class LiveSplitScriptHost : IScriptHost
             var module = CompiledScriptModule();
             Resolve(module);
 
-            return module is not null && MethodOf(_script!, module) is { } method ? method.Name : "unknown";
+            return ActionOf(module);
         }
     }
 
@@ -200,14 +218,24 @@ internal sealed class LiveSplitScriptHost : IScriptHost
         _script = _component.Script;
     }
 
-    // Take the nearest compiled action, because an action can start the timer and run onStart {} inside it.
+    private string ActionOf(Module? actionModule)
+    {
+        return actionModule is not null && MethodOf(_script!, actionModule) is { } method ? method.Name : "unknown";
+    }
+
     private static Module? CompiledScriptModule()
     {
-        foreach (var frame in new StackTrace().GetFrames())
+        return CompiledScriptFrame(withLines: false)?.GetMethod()?.Module;
+    }
+
+    // Take the nearest compiled action, because an action can start the timer and run onStart {} inside it.
+    private static StackFrame? CompiledScriptFrame(bool withLines)
+    {
+        foreach (var frame in new StackTrace(withLines).GetFrames())
         {
-            if (frame.GetMethod() is { DeclaringType.Name: CompiledScriptName } method)
+            if (frame.GetMethod() is { DeclaringType.Name: CompiledScriptName })
             {
-                return method.Module;
+                return frame;
             }
         }
 

@@ -14,6 +14,24 @@ namespace AslHelp.Plugins.Tests;
 internal sealed class FakeScriptHost : IScriptHost
 {
     /// <summary>
+    ///     Gets the action the script is in and the line of <see cref="CurrentLine"/>.
+    /// </summary>
+    public ScriptCallSite CallSite
+    {
+        get
+        {
+            CallSiteReads++;
+
+            return new(CurrentAction, CurrentLine);
+        }
+    }
+
+    /// <summary>
+    ///     Gets the number of reads of <see cref="CallSite"/>.
+    /// </summary>
+    public int CallSiteReads { get; private set; }
+
+    /// <summary>
     ///     Gets or sets whether every question returns yes. The default is no.
     /// </summary>
     public bool ConfirmAnswer { get; set; }
@@ -22,6 +40,11 @@ internal sealed class FakeScriptHost : IScriptHost
     ///     Gets or sets the action the script is in. The default is <c>startup</c>.
     /// </summary>
     public string CurrentAction { get; set; } = "startup";
+
+    /// <summary>
+    ///     Gets or sets the line of the script that calls the plugin. The default is 0.
+    /// </summary>
+    public int CurrentLine { get; set; }
 
     /// <summary>
     ///     Gets or sets the game process of the script.

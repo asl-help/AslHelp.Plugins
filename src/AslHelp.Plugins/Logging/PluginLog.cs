@@ -1,6 +1,7 @@
 using AslHelp.Logging;
 using AslHelp.Options;
 using AslHelp.Plugins.Errors;
+using AslHelp.Plugins.Hosting;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -12,11 +13,15 @@ using System.Text.Json;
 namespace AslHelp.Plugins.Logging;
 
 /// <summary>
-///     Writes the log lines of a plugin under the game name to the LiveSplit log and to the log files of the script.
+///     Writes the log lines of a script under the game name and the lines of the plugin under <c>asl-help</c> to the LiveSplit
+///     log and to the log files of the script.
 /// </summary>
 internal sealed class PluginLog : IDisposable
 {
+    private const string PluginName = "asl-help";
+
     private readonly List<FileSink> _files = [];
+    private readonly IScriptHost _host;
     private readonly LogLevel _level;
     private readonly Logger _logger = new();
     private readonly string _scriptFolder;
@@ -24,12 +29,14 @@ internal sealed class PluginLog : IDisposable
     /// <summary>
     ///     Initializes a new instance of the <see cref="PluginLog"/> class.
     /// </summary>
-    /// <param name="gameName">The game name in front of every line.</param>
+    /// <param name="gameName">The game name in front of every line of the script.</param>
     /// <param name="level">The lowest level of a line in the LiveSplit log and the default level of a log file.</param>
     /// <param name="scriptFolder">The full path of the folder of the script, which every log file has to be in.</param>
+    /// <param name="host">The host that gives the action and the line of a script line at the trace level.</param>
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The logger disposes its sinks.")]
-    public PluginLog(string gameName, LogLevel level, string scriptFolder)
+    public PluginLog(string gameName, LogLevel level, string scriptFolder, IScriptHost host)
     {
+        _host = host;
         _level = level;
         _scriptFolder = scriptFolder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
 
@@ -38,7 +45,7 @@ internal sealed class PluginLog : IDisposable
     }
 
     /// <summary>
-    ///     Gets the game name in front of every line.
+    ///     Gets the game name in front of every line of the script.
     /// </summary>
     public string GameName { get; }
 
@@ -128,32 +135,46 @@ internal sealed class PluginLog : IDisposable
     }
 
     /// <summary>
-    ///     Writes a value as 1 line.
+    ///     Writes a value as 1 line of the plugin.
     /// </summary>
     /// <param name="level">The level of the line.</param>
-    /// <param name="value">The value, formatted with the invariant culture.</param>
+    /// <param name="value">The value, formatted with the invariant culture. <see langword="null"/> writes an empty line.</param>
     public void Write(LogLevel level, object? value)
     {
         if (_logger.IsEnabled(level))
         {
-            Emit(level, value is null ? "null" : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "");
+            _logger.Log(new LogEvent(level, PluginName, Convert.ToString(value, CultureInfo.InvariantCulture) ?? "", "", "", 0));
         }
     }
 
     /// <summary>
-    ///     Writes a formatted line.
+    ///     Writes a value as 1 information line of the script.
     /// </summary>
-    /// <param name="level">The level of the line.</param>
+    /// <remarks>
+    ///     A sink at the trace level adds the action and the line of the script.
+    /// </remarks>
+    /// <param name="value">The value as its <see cref="object.ToString"/>. <see langword="null"/> writes an empty line.</param>
+    public void WriteScript(object? value)
+    {
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            EmitScript(value?.ToString() ?? "");
+        }
+    }
+
+    /// <summary>
+    ///     Writes a formatted information line of the script.
+    /// </summary>
     /// <param name="format">The composite format string.</param>
     /// <param name="args">The values to format with the invariant culture.</param>
     /// <exception cref="FormatException">
     ///     <paramref name="format"/> isn't a valid composite format string for <paramref name="args"/>.
     /// </exception>
-    public void WriteFormat(LogLevel level, string format, object?[] args)
+    public void WriteScriptFormat(string format, object?[] args)
     {
-        if (_logger.IsEnabled(level))
+        if (_logger.IsEnabled(LogLevel.Information))
         {
-            Emit(level, string.Format(CultureInfo.InvariantCulture, format, args));
+            EmitScript(string.Format(CultureInfo.InvariantCulture, format, args));
         }
     }
 
@@ -192,9 +213,18 @@ internal sealed class PluginLog : IDisposable
         return gameName;
     }
 
-    private void Emit(LogLevel level, string message)
+    private void EmitScript(string message)
     {
-        _logger.Log(new LogEvent(level, GameName, message, "", "", 0));
+        // Read the call site only for a sink that writes it, because it costs a stack trace with line numbers.
+        if (!_logger.IsEnabled(LogLevel.Trace))
+        {
+            _logger.Log(new LogEvent(LogLevel.Information, GameName, message, "", "", 0));
+
+            return;
+        }
+
+        var site = _host.CallSite;
+        _logger.Log(new LogEvent(LogLevel.Information, GameName, message, site.Action, _host.ScriptPath, site.Line));
     }
 
     private Result<LogLevel> ParseLevel(string? level)

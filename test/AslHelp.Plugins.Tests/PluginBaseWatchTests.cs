@@ -83,7 +83,7 @@ public sealed class PluginBaseWatchTests
         Assert.That(UpdatedCurrent(_plugin!.Watch<int>(block + 8)), Is.EqualTo(1234));
     }
 
-    // A null pointer on the way keeps the last value like DontUpdate in LiveSplit. The plugin logs the reason once.
+    // A null pointer on the way sets the value to 0, because the watcher starts with SetZeroOrNull. The plugin logs the reason once.
     [Test]
     public void Watch_APathWithANullPointer_LogsTheReasonOnce()
     {
@@ -98,7 +98,7 @@ public sealed class PluginBaseWatchTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(watcher.Current, Is.EqualTo(1234));
+            Assert.That(watcher.Current, Is.Zero);
             Assert.That(
                 _trace!.Lines.Where(static line => line.Line.Contains("watcher hp: ")).Select(static line => line.Line),
                 Has.One.Contains("watcher hp: ").And.Contains("0x8"));

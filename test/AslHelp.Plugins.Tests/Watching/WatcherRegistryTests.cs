@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Dynamic;
+using System.IO;
 using System.Runtime.InteropServices;
 using ITickCounter = AslHelp.Memory.Watching.ITickCounter;
 using Watcher = AslHelp.Memory.Watching.Watcher;
@@ -282,11 +283,14 @@ public sealed class WatcherRegistryTests
         }
     }
 
-    // LiveSplit's UpdateAll stops at the watcher that throws, so the watchers before it get the new value and the watchers after it
-    // keep the old value.
+    // A watcher that throws doesn't stop the round, so the values of the script are all of 1 tick. Update throws its exception
+    // once the watchers after it and the file watchers updated.
     [Test]
-    public void Update_AWatcherThatThrowsInTheMiddle_UpdatesOnlyTheWatchersBeforeIt()
+    public void Update_AWatcherThatThrowsInTheMiddle_UpdatesTheOtherWatchersAndThrows()
     {
+        string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, Guid.NewGuid().ToString("N") + ".log");
+        File.WriteAllText(path, "a\n");
+        var file = _plugin!.WatchFile(path);
         FakeWatcherSource<int> first = new(1);
         _plugin!.Watchers["first"] = first;
         _plugin.Watchers["middle"] = new ThrowOnSecondReadSource();
@@ -297,13 +301,33 @@ public sealed class WatcherRegistryTests
 
         first.Created[0].Value = 10;
         last.Created[0].Value = 30;
+        File.AppendAllText(path, "b\n");
 
-        using (Assert.EnterMultipleScope())
+        try
         {
-            Assert.That(_plugin.Update, Throws.InvalidOperationException);
-            _plugin.Watchers.MapTo(current);
-            Assert.That(current, Is.EqualTo(new Dictionary<string, object?> { ["first"] = 10, ["middle"] = 2, ["last"] = 3 }));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(_plugin.Update, Throws.InvalidOperationException.With.Message.EqualTo("The pipe is closed."));
+                _plugin.Watchers.MapTo(current);
+                Assert.That(current, Is.EqualTo(new Dictionary<string, object?> { ["first"] = 10, ["middle"] = 2, ["last"] = 30 }));
+                Assert.That(file.Current, Is.EqualTo("b"));
+            }
         }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // The exception of Update is the one of the 1st watcher that threw.
+    [Test]
+    public void Update_TwoWatchersThatThrow_ThrowsTheExceptionOfTheFirst()
+    {
+        _plugin!.Watchers["first"] = new ThrowOnSecondReadSource("first");
+        _plugin.Watchers["second"] = new ThrowOnSecondReadSource("second");
+        _plugin.Update();
+
+        Assert.That(_plugin.Update, Throws.InvalidOperationException.With.Message.EqualTo("first"));
     }
 
     // EqualityComparer treats NaN as equal to NaN, so a NaN that stays doesn't box again every tick.
@@ -429,15 +453,15 @@ file sealed class ThrowingSource : IWatcherSource
 }
 
 // Read 2 on the 1st read and throw on every read after it.
-file sealed class ThrowOnSecondReadSource : IWatcherSource
+file sealed class ThrowOnSecondReadSource(string message = "The pipe is closed.") : IWatcherSource
 {
     public Watcher CreateWatcher(ITickCounter ticks)
     {
-        return new ThrowOnSecondReadWatcher(ticks);
+        return new ThrowOnSecondReadWatcher(ticks, message);
     }
 }
 
-file sealed class ThrowOnSecondReadWatcher(ITickCounter ticks) : Memory.Watching.Watcher<int>(ticks)
+file sealed class ThrowOnSecondReadWatcher(ITickCounter ticks, string message) : Memory.Watching.Watcher<int>(ticks)
 {
     private bool _read;
 
@@ -445,7 +469,7 @@ file sealed class ThrowOnSecondReadWatcher(ITickCounter ticks) : Memory.Watching
     {
         if (_read)
         {
-            throw new InvalidOperationException("The pipe is closed.");
+            throw new InvalidOperationException(message);
         }
 
         _read = true;

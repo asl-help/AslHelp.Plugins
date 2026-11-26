@@ -27,6 +27,9 @@ public sealed class PluginStringWatcher : StringWatcher
         : base(IntPtr.Zero, ReadStringType.AutoDetect, 0)
     {
         _reader = new(ticks, watcher, log);
+
+        // Clear the value of a failed read, so a script doesn't split on the value of an object that is gone.
+        FailAction = ReadFailAction.SetZeroOrNull;
     }
 
     /// <summary>

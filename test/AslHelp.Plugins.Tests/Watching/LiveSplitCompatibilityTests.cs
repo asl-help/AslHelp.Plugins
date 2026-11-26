@@ -89,13 +89,12 @@ public sealed class LiveSplitCompatibilityTests
         }
     }
 
-    // SetZeroOrNull clears a string to null and raises the event of StringWatcher with the old text.
+    // A string watcher starts with SetZeroOrNull, which clears a string to null and raises the event of StringWatcher with the old text.
     [Test]
     public void Update_AFailedStringReadWithSetZeroOrNull_SetsNullAndRaisesOnChanged()
     {
         var root = _blocks.AllocatePointer(_blocks.Allocate([.. Encoding.UTF8.GetBytes("hp"), 0]));
         StringWatcher watcher = _plugin!.WatchString(3, ReadStringType.UTF8, root, 0);
-        watcher.FailAction = MemoryWatcher.ReadFailAction.SetZeroOrNull;
         List<(string Old, string Current)> changes = [];
         watcher.OnChanged += (old, current) => changes.Add((old, current));
         _ = watcher.Update(_game!);

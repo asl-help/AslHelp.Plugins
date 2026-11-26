@@ -102,6 +102,7 @@ public sealed class PluginWatcherEdgeTests
         var block = _blocks.Allocate(BitConverter.GetBytes(5));
         var root = _blocks.AllocatePointer(block);
         MemoryWatcher<int> watcher = _plugin!.Watch<int>(root, 0);
+        watcher.FailAction = MemoryWatcher.ReadFailAction.DontUpdate;
         _ = watcher.Update(_game!);
 
         Marshal.WriteIntPtr(root, IntPtr.Zero);

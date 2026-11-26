@@ -45,7 +45,7 @@ public sealed class ScriptExceptionFormatterTests
         Directory.CreateDirectory(_folder);
         _host = new() { ScriptPath = Path.Combine(_folder, "Game.asl") };
         _host.ScriptModules.Add(typeof(ScriptExceptionFormatterTests).Module);
-        _log = new("Game", LogLevel.Information, _folder);
+        _log = new("Game", LogLevel.Information, _folder, _host);
         _formatter = new(_host, _log);
         _trace = new();
     }
@@ -184,13 +184,13 @@ public sealed class ScriptExceptionFormatterTests
     public void Handle_WhenTheModuleCheckThrows_LogsTheFirstFailureOnly()
     {
         _host.ScriptModuleError = new InvalidOperationException("no _methods");
-        using PluginLog log = new("Game", LogLevel.Debug, _folder);
+        using PluginLog log = new("Game", LogLevel.Debug, _folder, _host);
         ScriptExceptionFormatter formatter = new(_host, log);
 
         formatter.Handle(null, new(Runtime(Thrown, InnerStack)));
         formatter.Handle(null, new(Runtime(Thrown, InnerStack)));
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[dbug] [Game] script error not rewritten: no _methods"]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[dbug] [asl-help] script error not rewritten: no _methods"]));
     }
 
     // Initialize installs the formatter and Shutdown removes it again.

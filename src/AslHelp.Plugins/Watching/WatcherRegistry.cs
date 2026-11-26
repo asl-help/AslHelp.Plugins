@@ -6,6 +6,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.ExceptionServices;
 
 namespace AslHelp.Plugins.Watching;
 
@@ -172,14 +173,27 @@ public sealed class WatcherRegistry : IReadOnlyCollection<MemoryWatcher>
     /// </summary>
     /// <remarks>
     ///     Only the round of <see cref="PluginBase.Update"/> calls it, because a 2nd update of a LiveSplit watcher in 1 tick reads
-    ///     again and loses its <c>Changed</c>. A watcher that throws stops the call. The watchers after it keep their values.
+    ///     again and loses its <c>Changed</c>. A watcher that throws doesn't stop the watchers after it, so the values of a script
+    ///     are all of 1 tick. The call throws the 1st exception again once every watcher updated.
     /// </remarks>
     /// <param name="game">The game process, which a LiveSplit watcher reads.</param>
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "The 1st exception is thrown again once every watcher updated.")]
     internal void UpdateAll(Process game)
     {
+        ExceptionDispatchInfo? first = null;
+
         foreach (var watcher in _watchers)
         {
-            _ = watcher.Update(game);
+            try
+            {
+                _ = watcher.Update(game);
+            }
+            catch (Exception ex)
+            {
+                first ??= ExceptionDispatchInfo.Capture(ex);
+            }
         }
+
+        first?.Throw();
     }
 }

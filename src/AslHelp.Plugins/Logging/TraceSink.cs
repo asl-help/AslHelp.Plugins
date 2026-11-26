@@ -16,6 +16,9 @@ namespace AslHelp.Plugins.Logging;
 internal sealed class TraceSink(
     LogLevel minimumLevel) : ILogSink
 {
+    // Leave the timestamp out, because LiveSplit stamps the lines of its log itself.
+    private readonly LogFormatter _formatter = LogFormatter.Create(minimumLevel, includeTimestamp: false);
+
     /// <inheritdoc/>
     public LogLevel MinimumLevel { get; } = minimumLevel;
 
@@ -25,7 +28,7 @@ internal sealed class TraceSink(
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A trace listener can throw anything.")]
     public void Write(in LogEvent logEvent, int indent)
     {
-        string line = LogFormatter.FormatPlain(in logEvent, indent);
+        string line = _formatter(in logEvent, indent);
 
         try
         {

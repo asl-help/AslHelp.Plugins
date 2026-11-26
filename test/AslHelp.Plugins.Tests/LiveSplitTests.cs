@@ -16,8 +16,9 @@ public sealed class LiveSplitTests
     // The 2nd script calls Initialize() in its 1st update {} without a catch, so LiveSplit writes this error line.
     private const string ErrorLine = "[fail] [Live] Exception thrown: 'System.InvalidOperationException' in 'update' method:";
 
-    // The 2nd script writes this line to its log file in startup {}.
-    private const string LogLine = "[info] [Live] startup: done";
+    // The 2nd script writes this line to its log file in startup {}. The file is at the trace level, so the action and the
+    // line of the script follow.
+    private const string LogLine = "[info] [Live] startup: done (startup @ live.asl:";
 
     // The script writes this line on its 1st update with the values of the chains of the made-up engine.
     private const string SampleLine = "sample: health 100, x 1, items 2, sword sword, two 2";
@@ -168,7 +169,17 @@ public sealed class LiveSplitTests
     [Test]
     public void Script_InitializesFromAnOptionsFile_LogsUnderTheGameName()
     {
-        Assert.That(_logLines.Any(static line => line.EndsWith(LogLine, StringComparison.Ordinal)), Is.True, Describe);
+        Assert.That(_logLines.Any(static line => line.Contains(LogLine, StringComparison.Ordinal)), Is.True, Describe);
+    }
+
+    // LiveSplit compiles an action with a #line directive and a PDB, so the line is the line of the call in the script file.
+    [Test]
+    public void Script_LogsToAFileAtTheTraceLevel_WritesTheActionAndTheLineOfTheCall()
+    {
+        string[] script = File.ReadAllLines(Path.Combine(_folder!, "live", "live.asl"));
+        int line = Array.FindIndex(script, static text => text.Contains("vars.Log(\"startup: done\")", StringComparison.Ordinal)) + 1;
+
+        Assert.That(_logLines.Any(text => text.EndsWith(LogLine + line + ")", StringComparison.Ordinal)), Is.True, Describe);
     }
 
     // The plugin rewrites the error of the script, so its log file gets the frame of the plugin instead of the frames of
@@ -238,7 +249,7 @@ public sealed class LiveSplitTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(_targetLines.Any(static line => line.EndsWith(TargetLine, StringComparison.Ordinal)), Is.True, Describe);
-            Assert.That(_targetLines.Any(static line => line.EndsWith("[Target] version: 1.0", StringComparison.Ordinal)), Is.True, Describe);
+            Assert.That(_targetLines.Any(static line => line.EndsWith("[asl-help] version: 1.0", StringComparison.Ordinal)), Is.True, Describe);
         }
     }
 
@@ -270,7 +281,7 @@ public sealed class LiveSplitTests
 
             bool done = _lines.Contains(StartLine)
                 && _liveLines.Contains(TimerLine)
-                && _logLines.Any(static line => line.EndsWith(LogLine, StringComparison.Ordinal))
+                && _logLines.Any(static line => line.Contains(LogLine, StringComparison.Ordinal))
                 && _logLines.Any(static line => line.EndsWith(ErrorLine, StringComparison.Ordinal))
                 && _targetLines.Any(static line => line.EndsWith(TargetLine, StringComparison.Ordinal));
             if (done || process.HasExited || clock.Elapsed > _timeout)
@@ -505,7 +516,7 @@ public sealed class LiveSplitTests
             {
                 // The game name of the log lines.
                 "gameName": "Live",
-                "logFiles": [ { "path": "live.log" } ],
+                "logFiles": [ { "path": "live.log", "logLevel": "trace" } ],
                 "settings": {
                     "splits": { "label": "Splits" },
                 },

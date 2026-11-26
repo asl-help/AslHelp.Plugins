@@ -18,7 +18,7 @@ namespace AslHelp.Plugins.Watching;
 ///     </para>
 ///     <para>
 ///         The watcher starts at the end of the file and at its start when the file doesn't exist yet. It reads from the top again
-///         when the file got shorter or the game process changed. The watcher keeps a line without its line break until the rest arrives.
+///         when the file got shorter, like the new log of a game that started again. The watcher keeps a line without its line break until the rest arrives.
 ///         The file is UTF-8 with or without a byte order mark and a line ends at <c>\n</c> or <c>\r\n</c>.
 ///     </para>
 /// </remarks>
@@ -135,17 +135,6 @@ public sealed class FileWatcher : MemoryWatcher
         Old = null;
     }
 
-    /// <summary>
-    ///     Reads the file from the top again on the next update.
-    /// </summary>
-    internal void Restart()
-    {
-        _decoder.Reset();
-        _partial.Clear();
-        _position = 0;
-        _atStart = true;
-    }
-
     private void Read()
     {
         // Check the length first and open the file only when it changed, because a script updates the watcher every tick.
@@ -184,6 +173,14 @@ public sealed class FileWatcher : MemoryWatcher
         {
             // Try again on the next update, like for a file the game has open without sharing it.
         }
+    }
+
+    private void Restart()
+    {
+        _decoder.Reset();
+        _partial.Clear();
+        _position = 0;
+        _atStart = true;
     }
 
     private void Split(int count)

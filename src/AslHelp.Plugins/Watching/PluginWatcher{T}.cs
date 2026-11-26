@@ -19,7 +19,8 @@ namespace AslHelp.Plugins.Watching;
 ///     </para>
 ///     <para>
 ///         <see cref="Update"/> doesn't use its process, because the plugin reads the game it opened.
-///         A failed read logs its reason once, like <c>watcher hp: reason</c>.
+///         A failed read logs its reason once, like <c>watcher hp: reason</c>. The read sets the value to 0, because
+///         <c>FailAction</c> starts at <c>SetZeroOrNull</c> and not at the <c>DontUpdate</c> of LiveSplit.
 ///     </para>
 /// </remarks>
 /// <typeparam name="T">The type of the value.</typeparam>
@@ -41,6 +42,9 @@ public sealed class PluginWatcher<T> : MemoryWatcher<T>
         : base(IntPtr.Zero)
     {
         _reader = new(ticks, watcher, log);
+
+        // Clear the value of a failed read, so a script doesn't split on the value of an object that is gone.
+        FailAction = ReadFailAction.SetZeroOrNull;
 
         // Start at 0 like the typed Current, so MapTo writes 0 and not null before the 1st read that works.
         Current = default;
