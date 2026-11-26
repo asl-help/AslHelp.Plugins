@@ -81,6 +81,12 @@
   <data name="MemoryClosed" xml:space="preserve">
     <value>The game process changed. Get Memory again in init {}.</value>
   </data>
+  <data name="ModuleFilePathUnknown" xml:space="preserve">
+    <value>The path of module '{0}' isn't known, so its file can't be read.</value>
+  </data>
+  <data name="ModuleFileUnreadable" xml:space="preserve">
+    <value>Couldn't read the module file '{0}'. {1}</value>
+  </data>
   <data name="ModuleNotFound" xml:space="preserve">
     <value>Module {0} isn't loaded.</value>
   </data>
@@ -126,17 +132,17 @@
   <data name="OptionsUnknownKey" xml:space="preserve">
     <value>Unknown option {1} in {0}. Use 1 of {2}.</value>
   </data>
-  <data name="PointerUnresolved" xml:space="preserve">
-    <value>The pointer path doesn't resolve. A pointer on the way is null or the module isn't loaded.</value>
-  </data>
-  <data name="PointerWatcherText" xml:space="preserve">
-    <value>{0} at a DeepPointer</value>
+  <data name="PointerTypeUnsupported" xml:space="preserve">
+    <value>Can't read, write or watch an {0}. Its size depends on the game, so read it with Memory.ReadPointer.</value>
   </data>
   <data name="ScanNotFoundInModule" xml:space="preserve">
     <value>Can't find the signature {0} in module {1}.</value>
   </data>
   <data name="ScanNotFoundInRange" xml:space="preserve">
     <value>Can't find the signature {0} in the {2} bytes at {1}.</value>
+  </data>
+  <data name="ScanTailBelowOperand" xml:space="preserve">
+    <value>The tail counts from the start of the 4-byte operand, so it is at least 4.</value>
   </data>
   <data name="SettingColumnCount" xml:space="preserve">
     <value>Settings.Add() tables take 1 to 5 columns ({1}), not {0}.</value>
@@ -176,8 +182,5 @@
   </data>
   <data name="WatcherValueInvalid" xml:space="preserve">
     <value>Watchers only take a MemoryWatcher, a chain or an IWatcherSource, not a {0}.</value>
-  </data>
-  <data name="WatchPointerType" xml:space="preserve">
-    <value>Can't watch an {0}. Its size depends on the game, so read it with Memory.ReadPointer.</value>
   </data>
 </root>

@@ -61,14 +61,6 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="PluginBase"/> class for the LiveSplit script that creates it.
-    /// </summary>
-    protected PluginBase()
-        : this(new LiveSplitScriptHost())
-    {
-    }
-
-    /// <summary>
     ///     Initializes a new instance of the <see cref="PluginBase"/> class.
     /// </summary>
     /// <param name="scriptHost">The script runtime the plugin runs in.</param>
@@ -78,6 +70,14 @@ public abstract partial class PluginBase
         _settings = new(scriptHost);
         Timer = new(scriptHost);
         _options = AddOptions<PluginOptions>();
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="PluginBase"/> class for the LiveSplit script that creates it.
+    /// </summary>
+    protected PluginBase()
+        : this(new LiveSplitScriptHost())
+    {
     }
 
     /// <summary>
@@ -343,20 +343,6 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
-    ///     Writes a value as 1 line at a level under the game name, like a warning of an engine plugin.
-    /// </summary>
-    /// <param name="level">The level of the line.</param>
-    /// <param name="value">The value, formatted with the invariant culture.</param>
-    /// <exception cref="InvalidOperationException">
-    ///     <see cref="Initialize()"/> didn't run yet.
-    /// </exception>
-    protected void Log(LogLevel level, object? value)
-    {
-        ThrowIfNotInitialized();
-
-        _log!.Write(level, value);
-    }
-    /// <summary>
     ///     Writes a formatted information line under the game name.
     /// </summary>
     /// <param name="format">The composite format string, like <c>"hp: {0}"</c>.</param>
@@ -455,23 +441,6 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
-    ///     Renders the JSON schema of the options file of the plugin, with the options of every part.
-    /// </summary>
-    /// <remarks>
-    ///     A test of a plugin compares it with the schema file in its repo.
-    /// </remarks>
-    /// <returns>
-    ///     The schema, indented, with LF line endings.
-    /// </returns>
-    /// <exception cref="InvalidOperationException">
-    ///     A part writes a schema key with another value than the 1st part.
-    /// </exception>
-    protected internal string RenderOptionsSchema()
-    {
-        return _parts.RenderSchema();
-    }
-
-    /// <summary>
     ///     Updates every watcher of <see cref="Watchers"/> and every file watcher. Call it as the 1st line of <c>update {}</c>.
     /// </summary>
     /// <remarks>
@@ -566,28 +535,6 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
-    ///     Adds the options of a part of the plugin, like the options of an engine. Call it in the constructor.
-    /// </summary>
-    /// <remarks>
-    ///     The options file and the options object of a script set the root keys of every part in 1 flat object.
-    /// </remarks>
-    /// <typeparam name="TOptions">The options type, marked <c>[Options]</c>.</typeparam>
-    /// <returns>
-    ///     The part, whose value <see cref="Initialize()"/> sets.
-    /// </returns>
-    /// <exception cref="InvalidOperationException">
-    ///     A root key of <typeparamref name="TOptions"/> is a key of another part.
-    /// </exception>
-    protected OptionsPart<TOptions> AddOptions<TOptions>()
-        where TOptions : class, new()
-    {
-        OptionsPart<TOptions> part = new();
-        _parts.Add(part);
-
-        return part;
-    }
-
-    /// <summary>
     ///     Connects to the game process of the script and opens its memory once per process.
     /// </summary>
     /// <returns>
@@ -608,6 +555,60 @@ public abstract partial class PluginBase
         }
 
         return _openError ?? GameError.NotConnected();
+    }
+
+    /// <summary>
+    ///     Renders the JSON schema of the options file of the plugin, with the options of every part.
+    /// </summary>
+    /// <remarks>
+    ///     A test of a plugin compares it with the schema file in its repo.
+    /// </remarks>
+    /// <returns>
+    ///     The schema, indented, with LF line endings.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    ///     A part writes a schema key with another value than the 1st part.
+    /// </exception>
+    protected internal string RenderOptionsSchema()
+    {
+        return _parts.RenderSchema();
+    }
+
+    /// <summary>
+    ///     Writes a value as 1 line at a level under the game name, like a warning of an engine plugin.
+    /// </summary>
+    /// <param name="level">The level of the line.</param>
+    /// <param name="value">The value, formatted with the invariant culture.</param>
+    /// <exception cref="InvalidOperationException">
+    ///     <see cref="Initialize()"/> didn't run yet.
+    /// </exception>
+    protected void Log(LogLevel level, object? value)
+    {
+        ThrowIfNotInitialized();
+
+        _log!.Write(level, value);
+    }
+
+    /// <summary>
+    ///     Adds the options of a part of the plugin, like the options of an engine. Call it in the constructor.
+    /// </summary>
+    /// <remarks>
+    ///     The options file and the options object of a script set the root keys of every part in 1 flat object.
+    /// </remarks>
+    /// <typeparam name="TOptions">The options type, marked <c>[Options]</c>.</typeparam>
+    /// <returns>
+    ///     The part, whose value <see cref="Initialize()"/> sets.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    ///     A root key of <typeparamref name="TOptions"/> is a key of another part.
+    /// </exception>
+    protected OptionsPart<TOptions> AddOptions<TOptions>()
+        where TOptions : class, new()
+    {
+        OptionsPart<TOptions> part = new();
+        _parts.Add(part);
+
+        return part;
     }
 
     // Bind and check every option before the 1st change to the script, so a failure leaves the plugin uninitialized.
@@ -700,7 +701,7 @@ public abstract partial class PluginBase
 
         try
         {
-            _memory = new(new RemoteProcessMemory(game), game);
+            _memory = new(new RemoteProcessMemory(game));
         }
         catch (Win32Exception ex)
         {

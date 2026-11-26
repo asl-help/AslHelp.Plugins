@@ -16,7 +16,7 @@ namespace AslHelp.Plugins.Unreal;
 /// </remarks>
 public sealed class UnrealSurface
 {
-    private const string GetJustification = "The lookups of every engine plugin are Get methods, like GetPackage.";
+    private const string GetJustification = "A lookup that reads the game is a Get method in every engine plugin, like GetPackage.";
 
     private readonly ProfileSelection<UnrealProfile> _selection;
     private readonly UnrealGame _unrealGame;
@@ -45,32 +45,18 @@ public sealed class UnrealSurface
     public string ProfileName => _selection.Entry.Source;
 
     /// <summary>
-    ///     Gets the chain that starts at the <c>GEngine</c> global, like <c>GetGEngine().GameViewport.World</c>.
+    ///     Gets the chain that starts at the <c>GEngine</c> global, like <c>GEngine.GameViewport.World</c>.
     /// </summary>
-    /// <returns>
-    ///     The chain.
-    /// </returns>
-    [SuppressMessage("Design", "CA1024:Use properties where appropriate", Justification = GetJustification)]
-    public MemberChain GetGEngine()
-    {
-        return new MemberChain(_unrealGame.GEngine.Path);
-    }
+    public MemberChain GEngine => new(_unrealGame.GEngine.Path);
 
     /// <summary>
-    ///     Gets the chain that starts at the <c>GWorld</c> global, like <c>GetGWorld().AuthorityGameMode</c>.
+    ///     Gets the chain that starts at the <c>GWorld</c> global, like <c>GWorld.AuthorityGameMode</c>.
     /// </summary>
     /// <remarks>
-    ///     On Unreal Engine 3 the class <c>World</c> doesn't have any reflected properties, so start at <see cref="GetGEngine"/>
-    ///     or at an instance of a class there.
+    ///     On Unreal Engine 3 the class <c>World</c> doesn't have any reflected properties, so start at <see cref="GEngine"/> or at
+    ///     an instance of a class there.
     /// </remarks>
-    /// <returns>
-    ///     The chain.
-    /// </returns>
-    [SuppressMessage("Design", "CA1024:Use properties where appropriate", Justification = GetJustification)]
-    public MemberChain GetGWorld()
-    {
-        return new MemberChain(_unrealGame.GWorld.Path);
-    }
+    public MemberChain GWorld => new(_unrealGame.GWorld.Path);
 
     /// <summary>
     ///     Finds the loaded package called <paramref name="name"/>, ignoring case.

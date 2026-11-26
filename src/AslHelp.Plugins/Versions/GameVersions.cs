@@ -108,7 +108,7 @@ internal sealed class GameVersions
         if (!_loggedNone)
         {
             var main = memory.MainModule;
-            if (!main.Module.GetFileHash().TryUnwrap(out string? hash, out var error))
+            if (!main.FileHash.TryUnwrap(out string? hash, out var error))
             {
                 return error;
             }
@@ -167,7 +167,7 @@ internal sealed class GameVersions
             return true;
         }
 
-        if (!module.Module.GetFileHash().TryUnwrap(out string? hash, out var error))
+        if (!module.FileHash.TryUnwrap(out string? hash, out var error))
         {
             return error;
         }

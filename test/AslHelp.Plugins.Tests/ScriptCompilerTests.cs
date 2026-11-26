@@ -28,6 +28,8 @@ public sealed class ScriptCompilerTests
     private FakePlugin? _plugin;
     private TraceRecorder? _trace;
 
+    private IDictionary<string, object?> Vars => _host.Vars;
+
     [SetUp]
     public void SetUp()
     {
@@ -124,8 +126,8 @@ public sealed class ScriptCompilerTests
         Assert.That(results.Errors.Cast<CompilerError>().Select(static error => error.ErrorNumber), Does.Contain("CS1977"));
     }
 
-    // The binder picks each form by the type of the location, a DeepPointer of LiveSplit or an IntPtr, also before the ReadStringType of
-    // LiveSplit. Each watcher is a LiveSplit watcher, so its typed Current works after a cast.
+    // The binder picks each form by the type of the start: a number for the main module, a module name, a module or an IntPtr, also
+    // after a length and the ReadStringType of LiveSplit. Each watcher is a LiveSplit watcher, so its typed Current works after a cast.
     [Test]
     public void Script_CompiledAsCSharp5_WatchesAndReadsThroughEveryLocationForm()
     {
@@ -144,14 +146,14 @@ public sealed class ScriptCompilerTests
                 IntPtr text = new IntPtr(vars.Text);
                 var watchers = new MemoryWatcherList
                 {
-                    plugin.Watch<ushort>(new DeepPointer(0)),
-                    plugin.Watch<ushort>(new DeepPointer("kernel32.dll", 0)),
-                    plugin.Watch<int>(new DeepPointer(root, 0x8)),
+                    plugin.Watch<ushort>(0),
+                    plugin.Watch<ushort>("kernel32.dll", 0),
+                    plugin.Watch<int>(root, 0x8),
                     plugin.Watch<int>(value),
-                    plugin.WatchString(new DeepPointer(0), ReadStringType.ASCII, 2),
-                    plugin.WatchString(text, ReadStringType.UTF16, 2),
-                    plugin.WatchArray<byte>(new DeepPointer(0), 2),
-                    plugin.WatchArray<byte>(text, 2),
+                    plugin.WatchString(2, ReadStringType.ASCII, 0),
+                    plugin.WatchString(2, ReadStringType.UTF16, text),
+                    plugin.WatchArray<byte>(2, plugin.Memory.MainModule, 0),
+                    plugin.WatchArray<byte>(2, text),
                 };
                 watchers.UpdateAll(plugin.Game);
 
@@ -162,18 +164,30 @@ public sealed class ScriptCompilerTests
                 }
 
                 results.Add(((MemoryWatcher<int>)watchers[2]).Current);
-                results.Add(plugin.Memory.ReadString(new DeepPointer("kernel32.dll", 0), ReadStringType.UTF8, 2));
-                results.Add(plugin.Memory.ReadString(text, ReadStringType.AutoDetect, 2));
-                results.Add(plugin.Memory.Read<ushort>(new DeepPointer(0)));
-                results.Add(plugin.Memory.Read<int>(new DeepPointer(root, 0x8)));
-                results.Add(plugin.Memory.ReadArray<byte>(new DeepPointer("kernel32.dll", 0), 2)[0]);
+                results.Add(plugin.Memory.ReadString(2, ReadStringType.UTF8, "kernel32.dll", 0));
+                results.Add(plugin.Memory.ReadString(2, ReadStringType.AutoDetect, text));
+                results.Add(plugin.Memory.Read<ushort>(0));
+                results.Add(plugin.Memory.Read<int>(root, 0x8));
+                results.Add(plugin.Memory.ReadArray<byte>(2, "kernel32.dll", 0)[0]);
                 results.Add(plugin.Memory.Read<int>(plugin.Memory.ReadPointer(root) + 8));
-                results.Add(plugin.Memory.Read<int>(plugin.Memory.ReadPointer(new DeepPointer(root)) + 8));
+                results.Add(plugin.Memory.Read<int>(plugin.Memory.Deref(root, 0x8)));
+                plugin.Memory.Write(1, root, 0x8);
+                plugin.Memory.Write<int>(4321, root, 0x8);
+                results.Add(plugin.Memory.Read<int>(root, 0x8));
+                plugin.Memory.Write<int>(1, value);
+                plugin.Memory.Write(5678, value);
+                results.Add(plugin.Memory.Read<int>(value));
+                plugin.Memory.WriteArray(new byte[] { 9, 9 }, root, 0x8);
+                plugin.Memory.WriteArray<byte>(new byte[] { 1, 2 }, root, 0x8);
+                plugin.Memory.WriteArray<short>(new short[] { 9 }, value + 4);
+                plugin.Memory.WriteArray(new short[] { 3 }, value + 4);
+                results.Add(plugin.Memory.ReadArray<byte>(2, root, 0x8)[1] + plugin.Memory.Read<short>(value + 4));
+                results.Add(plugin.Memory.Read<ushort>(plugin.Memory.MainModule, 0));
                 return string.Join(",", results);
             }
             """);
 
-        Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("23117,23117,1234,1234,MZ,hp,90,0,1234,MZ,hp,23117,1234,77,1234,1234"));
+        Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("23117,23117,1234,1234,MZ,hp,90,0,1234,MZ,hp,23117,1234,77,1234,1234,4321,5678,5,23117"));
     }
 
     // The optional offset and size, the module defaults, a switch on Version and WatchFile bind under C# 5.
@@ -205,13 +219,28 @@ public sealed class ScriptCompilerTests
                         break;
                 }
 
+                IntPtr block = new IntPtr(vars.Branch);
+                IntPtr scannedBranch = plugin.Memory.ScanBranch(block, 5, "E8 ?? ?? ?? ??", 1);
+                IntPtr scannedGlobal = plugin.Memory.ScanGlobal(block, 5, "E8", 1, 4);
+                IntPtr tried;
+                bool found = plugin.Memory.TryScanBranch(out tried, block, 5, "E8", 1);
+                int count = 0;
+                foreach (IntPtr match in plugin.Memory.ScanAll(block, 5, "?? FF"))
+                {
+                    count++;
+                }
+
+                var list = new List<IntPtr>(plugin.Memory.ScanAll(block, 5, "?? FF"));
+                count += list.Count;
+
                 return (plusOne.ToInt64() - mz.ToInt64()) + "," + name + "," + plugin.GetHash().Length + ","
                     + (plugin.GetMemorySize() == vars.Size) + "," + (branch == global) + ","
-                    + plugin.WatchFile("game.log").Lines.Count;
+                    + plugin.WatchFile("game.log").Lines.Count + "," + (scannedBranch == branch) + "," + (scannedGlobal == global) + ","
+                    + (found && tried == branch) + "," + count;
             }
             """);
 
-        Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("1,first,64,True,True,0"));
+        Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("1,first,64,True,True,0,True,True,True,6"));
     }
 
     // Members, an index, a key, Count, the list of the plugin, a struct member of current and the one-off reads bind under C# 5.
@@ -259,7 +288,7 @@ public sealed class ScriptCompilerTests
                 IntPtr block = new IntPtr(vars.Block);
                 var health = plugin.Watch(vars.Root.Player.Health);
                 health.Name = "health";
-                var lives = plugin.Watch<int>(new DeepPointer(block));
+                var lives = plugin.Watch<int>(block);
                 lives.Name = "lives";
                 vars.Changes = 0;
                 ((MemoryWatcher<int>)lives).OnChanged += (MemoryWatcher<int>.DataChangedEventHandler)((old, current) => vars.Changes++);
@@ -277,7 +306,91 @@ public sealed class ScriptCompilerTests
         Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("100,6,5,6,1,6"));
     }
 
-    // A number isn't a location, so an address passed as a number fails to bind instead of reading somewhere else.
+    // The Try methods take an out variable of the script through dynamic, so a script probes a path without a try block.
+    [Test]
+    public void Script_CompiledAsCSharp5_ProbesWithTheTryMethods()
+    {
+        var block = _blocks.Allocate(BitConverter.GetBytes(1234));
+        _host.Game = _game;
+        Vars["Block"] = block.ToInt64();
+        var run = Compile("""
+            public static object Run(dynamic plugin, dynamic vars)
+            {
+                plugin.Initialize();
+                IntPtr block = new IntPtr(vars.Block);
+                int hp;
+                bool read = plugin.Memory.TryRead<int>(out hp, block);
+                int missing;
+                bool failed = plugin.Memory.TryRead<int>(out missing, "missing.dll", 0x10);
+                IntPtr mz;
+                bool scanned = plugin.Memory.TryScan(out mz, "4D 5A");
+                bool wrote = plugin.Memory.TryWrite(5678, block);
+                string text;
+                bool readString = plugin.Memory.TryReadString(out text, 2, ReadStringType.ASCII, 0);
+                IntPtr inModule;
+                bool scannedModule = plugin.Memory.TryScan(out inModule, plugin.Memory.MainModule.Name, "4D 5A");
+                int[] values;
+                bool readArray = plugin.Memory.TryReadArray<int>(out values, 1, block);
+                return read + "," + hp + "," + failed + "," + missing + "," + scanned + "," + (mz == plugin.Memory.MainModule.Base) + ","
+                    + wrote + "," + plugin.Memory.Read<int>(block) + "," + readString + "," + text + "," + scannedModule + ","
+                    + (inModule == mz) + "," + readArray + "," + values[0];
+            }
+            """);
+
+        Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("True,1234,False,0,True,True,True,5678,True,MZ,True,True,True,5678"));
+    }
+
+    // A script indexes Modules by name and enumerates it through dynamic.
+    [Test]
+    public void Script_CompiledAsCSharp5_ListsModules()
+    {
+        _host.Game = _game;
+        var run = Compile("""
+            public static object Run(dynamic plugin, dynamic vars)
+            {
+                plugin.Initialize();
+                var kernel32 = plugin.Memory.Modules["KERNEL32.DLL"];
+                int count = 0;
+                foreach (var module in plugin.Memory.Modules)
+                {
+                    count++;
+                }
+
+                return (kernel32.Base == plugin.Memory.Modules["kernel32.dll"].Base) + ","
+                    + plugin.Memory.Modules.ContainsKey("kernel32.dll") + "," + plugin.Memory.Modules.ContainsKey("missing.dll") + ","
+                    + (count > 1) + "," + (plugin.Memory.PointerSize == IntPtr.Size);
+            }
+            """);
+
+        Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("True,True,False,True,True"));
+    }
+
+    // A literal over int.MaxValue is a uint, which converts to the long offset into the main module. The read past the end of the
+    // module fails, so the call bound.
+    [Test]
+    public void Script_ReadWithAUintOffset_BindsToTheMainModule()
+    {
+        _host.Game = _game;
+        var run = Compile("""
+            public static object Run(dynamic plugin, dynamic vars)
+            {
+                plugin.Initialize();
+                try
+                {
+                    plugin.Memory.Read<byte>(0x80000000);
+                    return "read";
+                }
+                catch (InvalidOperationException)
+                {
+                    return "bound";
+                }
+            }
+            """);
+
+        Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("bound"));
+    }
+
+    // A ulong converts to neither the long offset into the main module nor an IntPtr, so it fails to bind instead of reading somewhere else.
     [Test]
     public void Script_ReadWithAULongAddress_ThrowsABinderError()
     {
@@ -292,8 +405,6 @@ public sealed class ScriptCompilerTests
 
         Assert.That(() => run(_plugin!, _host.Vars), Throws.TypeOf<RuntimeBinderException>());
     }
-
-    private IDictionary<string, object?> Vars => _host.Vars;
 
     private static Func<object, object, object?> Compile(string body)
     {

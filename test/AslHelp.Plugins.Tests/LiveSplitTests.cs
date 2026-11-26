@@ -31,15 +31,15 @@ public sealed class LiveSplitTests
     // The script writes this line in start {} after the 2nd init, so it's the last line.
     private const string StartLine = "start error: Initialize() only works in startup {}, not in start.";
 
+    // The 3rd script writes this line through vars.Log once the string watcher of its own list read the marker.
+    private const string TargetLine = "target: version 1.0, hp 1234, plain 1234, health 100, changed False, scan " + TargetMarker + ", watch "
+        + TargetMarker;
+
     // The target keeps this text in its main module and the 3rd script scans for it.
     private const string TargetMarker = "PLUGINS-TARGET-MARKER";
 
     // The target process gets a name of its own, because LiveSplit finds the game by its process name.
     private const string TargetName = "PluginsTarget";
-
-    // The 3rd script writes this line through vars.Log once the string watcher of its own list read the marker.
-    private const string TargetLine = "target: version 1.0, hp 1234, plain 1234, health 100, changed False, scan " + TargetMarker + ", watch "
-        + TargetMarker;
 
     // The 2nd script writes this line in init {} after it started and reset the timer.
     private const string TimerLine = "timer: NotRunning, Running, NotRunning";
@@ -202,7 +202,7 @@ public sealed class LiveSplitTests
         Assert.That(_liveLines, Does.Contain(TimerLine), Describe);
     }
 
-    // The DeepPointer watcher follows the pointer that the target wrote to root.txt and reads the 1234 behind it.
+    // The path watcher follows the pointer that the target wrote to root.txt and reads the 1234 behind it.
     [Test]
     public void Script_WatchesAPointerPath_LogsTheValueOfTheTarget()
     {
@@ -568,13 +568,13 @@ public sealed class LiveSplitTests
                 {
                     IntPtr root = new IntPtr(long.Parse(File.ReadAllText(@"{{rootPath}}")));
                     IntPtr marker = vars.Helper.Memory.Scan("{{signature}}");
-                    vars.Marker = vars.Helper.Memory.ReadString(marker, ReadStringType.UTF16, {{TargetMarker.Length}});
+                    vars.Marker = vars.Helper.Memory.ReadString({{TargetMarker.Length}}, ReadStringType.UTF16, marker);
 
-                    var hp = vars.Helper.Watch<int>(new DeepPointer(root, 0x8));
+                    var hp = vars.Helper.Watch<int>(root, 0x8);
                     hp.Name = "hp";
                     var health = vars.Helper.Watch(vars.Helper.Sample.GetRoot().Player.Health);
                     health.Name = "health";
-                    var text = vars.Helper.WatchString(marker, ReadStringType.AutoDetect, {{TargetMarker.Length}});
+                    var text = vars.Helper.WatchString({{TargetMarker.Length}}, ReadStringType.AutoDetect, marker);
                     text.Name = "marker";
                     vars.Watchers = new MemoryWatcherList
                     {

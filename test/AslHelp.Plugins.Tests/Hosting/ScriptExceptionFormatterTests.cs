@@ -10,8 +10,6 @@ namespace AslHelp.Plugins.Tests.Hosting;
 
 public sealed class ScriptExceptionFormatterTests
 {
-    private const string Justification = "The test only creates the double itself.";
-
     // The frames of an error that a script action ran into below its own code, like a method of a plugin.
     private const string InnerStack = """
            at Game.Player.Update()
@@ -19,6 +17,8 @@ public sealed class ScriptExceptionFormatterTests
            at System.Dynamic.UpdateDelegates.UpdateAndExecute2[T0,T1,TRet](CallSite site, T0 arg0, T1 arg1)
            at CompiledScript.Execute(LiveSplitState timer, Object old, Object current, Object vars, Process game, Object settings)
         """;
+
+    private const string Justification = "The test only creates the double itself.";
 
     // The frames of an error that the action threw itself, because LiveSplit compiles the action into Execute.
     private const string PlumbingStack = """

@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using System;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace AslHelp.Plugins.Tests;
 
@@ -9,6 +10,7 @@ public sealed class PluginMemoryScanTests
 {
     private NativeBlocks _blocks = new();
     private Process? _game;
+    private FakeScriptHost _host = new();
     private FakePlugin? _plugin;
 
     [SetUp]
@@ -16,7 +18,8 @@ public sealed class PluginMemoryScanTests
     {
         _blocks = new();
         _game = Process.GetCurrentProcess();
-        _plugin = new(new FakeScriptHost { Game = _game });
+        _host = new() { Game = _game };
+        _plugin = new(_host);
         _plugin.Initialize();
     }
 
@@ -130,7 +133,7 @@ public sealed class PluginMemoryScanTests
         Assert.That(_plugin!.Memory.ScanAll(block, 6, "AB CD"), Is.EqualTo([block, block + 3]));
     }
 
-    // ScanAll returns an empty array instead of a throw.
+    // ScanAll returns no matches instead of a throw.
     [Test]
     public void ScanAll_NoMatch_ReturnsEmpty()
     {
@@ -250,5 +253,197 @@ public sealed class PluginMemoryScanTests
         var block = _blocks.Allocate([0xE8, 0xE0, 0xFF, 0xFF, 0xFF]);
 
         Assert.That(_plugin!.Memory.ReadBranch(block + 1), Is.EqualTo(block + 5 - 0x20));
+    }
+
+    // ScanGlobal scans and reads in 1 call: mov rax, [rip + 0x100] gives the global 0x100 after the instruction.
+    [Test]
+    public void ScanGlobal_AMovOfAGlobal_ReturnsTheGlobal()
+    {
+        Assume.That(Environment.Is64BitProcess, "A 32-bit test process reads the operand as an absolute address.");
+        var block = _blocks.Allocate([0x90, 0x48, 0x8B, 0x05, 0x00, 0x01, 0x00, 0x00]);
+
+        Assert.That(_plugin!.Memory.ScanGlobal(block, 8, "48 8B 05 ?? ?? ?? ??", 3), Is.EqualTo(block + 8 + 0x100));
+    }
+
+    // cmp byte [rip + 0x100], 1 ends 1 byte after the operand, so the tail is 5.
+    [Test]
+    public void ScanGlobal_WithATail_CountsFromTheInstructionEnd()
+    {
+        Assume.That(Environment.Is64BitProcess, "A 32-bit test process reads the operand as an absolute address.");
+        var block = _blocks.Allocate([0x80, 0x3D, 0x00, 0x01, 0x00, 0x00, 0x01]);
+
+        Assert.That(_plugin!.Memory.ScanGlobal(block, 7, "80 3D", 2, 5), Is.EqualTo(block + 7 + 0x100));
+    }
+
+    // ScanBranch gives the target of the call: 0x20 before the end of the 5-byte instruction.
+    [Test]
+    public void ScanBranch_ANearCall_ReturnsTheTarget()
+    {
+        var block = _blocks.Allocate([0x90, 0xE8, 0xE0, 0xFF, 0xFF, 0xFF]);
+
+        Assert.That(_plugin!.Memory.ScanBranch(block, 6, "E8 ?? ?? ?? ??", 1), Is.EqualTo(block + 6 - 0x20));
+    }
+
+    // The All forms give the target of every match in the order of the memory.
+    [Test]
+    public void ScanAllBranch_TwoCalls_ReturnsBothTargetsInOrder()
+    {
+        var block = _blocks.Allocate([0xE8, 0x10, 0x00, 0x00, 0x00, 0xE8, 0x20, 0x00, 0x00, 0x00]);
+
+        Assert.That(_plugin!.Memory.ScanAllBranch(block, 10, "E8 ?? ?? ?? ??", 1), Is.EqualTo([block + 5 + 0x10, block + 10 + 0x20]));
+    }
+
+    // A scan without a match throws like Scan, with the signature.
+    [Test]
+    public void ScanGlobalAndScanBranch_NoMatch_ThrowWithTheSignature()
+    {
+        var block = _blocks.Allocate([0x90, 0x90]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(() => _plugin!.Memory.ScanGlobal(block, 2, "48 8B 05", 3), Throws.InvalidOperationException.With.Message.Contains("48 8B 05"));
+            Assert.That(() => _plugin!.Memory.ScanBranch(block, 2, "E8", 1), Throws.InvalidOperationException.With.Message.Contains("E8"));
+            Assert.That(_plugin!.Memory.ScanAllGlobal(block, 2, "48 8B 05", 3), Is.Empty);
+        }
+    }
+
+    // ScanAll reads while the script enumerates, so bytes written after the call and before the foreach still match.
+    [Test]
+    public void ScanAll_EnumeratedAfterAWrite_SeesTheNewBytes()
+    {
+        var block = _blocks.AllocateZeroed(8);
+
+        var matches = _plugin!.Memory.ScanAll(block, 8, "AB CD");
+        Marshal.WriteInt16(block, 4, unchecked((short)0xCDAB));
+
+        Assert.That(matches, Is.EqualTo([block + 4]));
+    }
+
+    // The enumeration of a game process that changed ends instead of throwing in the middle of a foreach.
+    [Test]
+    public void ScanAll_EnumeratedAfterTheGameProcessChanged_IsEmpty()
+    {
+        var block = _blocks.Allocate([0xE8, 0x10, 0x00, 0x00, 0x00]);
+        var matches = _plugin!.Memory.ScanAllBranch(block, 5, "E8", 1);
+        using var next = Process.GetCurrentProcess();
+        _host.Game = next;
+        _plugin.Update();
+
+        Assert.That(matches, Is.Empty);
+    }
+
+    // The Try forms return false without a match and still throw for a wrong argument.
+    [Test]
+    public void TryScanGlobalAndTryScanBranch_AMatchNoMatchAndAWrongTail_ReturnOrThrow()
+    {
+        var memory = _plugin!.Memory;
+        var block = _blocks.Allocate([0xE8, 0x10, 0x00, 0x00, 0x00]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((memory.TryScanBranch(out var target, block, 5, "E8", 1), target), Is.EqualTo((true, block + 5 + 0x10)));
+            Assert.That((memory.TryScanBranch(out target, block, 5, "E9", 1), target), Is.EqualTo((false, IntPtr.Zero)));
+            Assert.That((memory.TryScanGlobal(out target, "missing.dll", "E8", 1), target), Is.EqualTo((false, IntPtr.Zero)));
+            Assert.That(() => memory.TryScanGlobal(out _, block, 5, "E8", 1, 3), Throws.TypeOf<ArgumentOutOfRangeException>());
+        }
+    }
+
+    // A 2nd foreach scans again, so it sees the bytes of its own time.
+    [Test]
+    public void ScanAll_EnumeratedTwice_ScansAgain()
+    {
+        var block = _blocks.Allocate([0xAB, 0xCD, 0, 0, 0, 0]);
+        var matches = _plugin!.Memory.ScanAll(block, 6, "AB CD");
+
+        IntPtr[] first = [.. matches];
+        Marshal.WriteInt16(block, 4, unchecked((short)0xCDAB));
+        IntPtr[] second = [.. matches];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first, Is.EqualTo([block]));
+            Assert.That(second, Is.EqualTo([block, block + 4]));
+        }
+    }
+
+    // A foreach that is in the middle of the matches ends when the game process changes.
+    [Test]
+    public void ScanAll_TheGameProcessChangesBetweenTwoMatches_Ends()
+    {
+        var block = _blocks.Allocate([0xAB, 0xCD, 0xAB, 0xCD]);
+        using var matches = _plugin!.Memory.ScanAll(block, 4, "AB CD").GetEnumerator();
+        bool first = matches.MoveNext();
+
+        using var next = Process.GetCurrentProcess();
+        _host.Game = next;
+        _plugin.Update();
+
+        Assert.That((first, matches.MoveNext()), Is.EqualTo((true, false)));
+    }
+
+    // A match whose operand doesn't read is left out, so 1 bad match doesn't end the foreach of a script.
+    [Test]
+    public void ScanAllBranch_AMatchWhoseOperandDoesntRead_IsLeftOut()
+    {
+        var memory = _plugin!.Memory;
+        var block = _blocks.Allocate([0xE8, 0x10, 0x00, 0x00, 0x00]);
+        int[] offsets = [int.MinValue + 0x100, int.MaxValue - 0x100, 0x40000000, -0x40000000];
+        int unreadable = Array.Find(offsets, offset => !memory.TryRead(out int _, block + offset));
+        Assume.That(unreadable, Is.Not.Zero, "Every probed address reads.");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(memory.ScanAllBranch(block, 5, "E8", unreadable), Is.Empty);
+            Assert.That(memory.TryScanBranch(out _, block, 5, "E8", unreadable), Is.False);
+            Assert.That(() => memory.ScanBranch(block, 5, "E8", unreadable), Throws.InvalidOperationException);
+        }
+    }
+
+    // A wrong argument throws its own exception before the game counts: a missing module or a changed process.
+    [Test]
+    public void Scan_AWrongArgumentAndAMissingModule_ThrowsForTheArgument()
+    {
+        var memory = _plugin!.Memory;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(() => memory.ScanGlobal("missing.dll", "E8", 0, 3), Throws.TypeOf<ArgumentOutOfRangeException>());
+            Assert.That(() => memory.ScanAll("missing.dll", "E"), Throws.TypeOf<FormatException>());
+            Assert.That(() => memory.ReadGlobal(IntPtr.Zero, 3), Throws.TypeOf<ArgumentOutOfRangeException>());
+            Assert.That(() => memory.ReadBranch(IntPtr.Zero, 0), Throws.TypeOf<ArgumentOutOfRangeException>());
+        }
+    }
+
+    // The Try forms of a module and of a range return false after the game process changed.
+    [Test]
+    public void TryScan_AModuleOrARangeAfterTheGameProcessChanged_ReturnsFalse()
+    {
+        var memory = _plugin!.Memory;
+        var main = memory.MainModule;
+        var block = _blocks.Allocate([0xE8, 0x10, 0x00, 0x00, 0x00]);
+        using var next = Process.GetCurrentProcess();
+        _host.Game = next;
+        _plugin.Update();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(memory.TryScan(out _, main, "4D 5A"), Is.False);
+            Assert.That(memory.TryScan(out _, block, 5, "E8"), Is.False);
+            Assert.That(memory.TryScanBranch(out _, block, 5, "E8", 1), Is.False);
+        }
+    }
+
+    // A module works as its name does.
+    [Test]
+    public void Scan_AModule_FindsTheSameMatchAsItsName()
+    {
+        var memory = _plugin!.Memory;
+        var kernel32 = memory.Modules["kernel32.dll"];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(memory.Scan(kernel32, "4D 5A 90 00"), Is.EqualTo(memory.Scan("kernel32.dll", "4D 5A 90 00")));
+            Assert.That(memory.TryScan(out var found, kernel32, "4D 5A 90 00") ? found : IntPtr.Zero, Is.EqualTo(kernel32.Base));
+        }
     }
 }

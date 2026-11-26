@@ -161,9 +161,12 @@ public sealed class MergedPluginTests
                     "AslHelp.Plugins.Members.MemberChain",
                     // A script only gets it as an object in current, so its MergePluginPublicType item keeps it public.
                     "AslHelp.Plugins.Members.StructMembers",
+                    // PluginModules derives from it, so a script reaches its Keys and TryGetValue.
+                    "AslHelp.Collections.LazyKeyedCollection`2",
                     "AslHelp.Plugins.PluginBase",
                     "AslHelp.Plugins.PluginMemory",
                     "AslHelp.Plugins.PluginModule",
+                    "AslHelp.Plugins.PluginModules",
                     "AslHelp.Plugins.Settings.SettingsBuilder",
                     "AslHelp.Plugins.Timing.PluginTimer",
                     "AslHelp.Plugins.Unreal.UnrealClassSurface",
@@ -182,8 +185,7 @@ public sealed class MergedPluginTests
                     .And.None.EqualTo("AslHelp.Engines.Unreal.UnrealProfile")
                     .And.None.EqualTo("AslHelp.Engines.Unreal.Paths.UnrealPath")
                     .And.None.EqualTo("AslHelp.Options.Binding.OptionsBinder")
-                    .And.None.EqualTo("AslHelp.Memory.Watching.MemoryWatcher`1")
-                    .And.None.EqualTo("AslHelp.Plugins.Watching.PointerWatcher`1"));
+                    .And.None.EqualTo("AslHelp.Memory.Watching.MemoryWatcher`1"));
         }
     }
 

@@ -467,8 +467,7 @@ public sealed class PluginBaseTests
         Assert.That(allocated, Is.LessThan(Iterations));
     }
 
-    // 8 real value watchers put the read path of AslHelp.Memory into the measured ticks. A DeepPointer reads through LiveSplit, which
-    // allocates the bytes of each read, so the watchers take an address.
+    // 8 real value watchers put the read path of AslHelp.Memory into the measured ticks.
     [Test]
     public void Update_WithPointerWatchersInTheSteadyState_AllocatesNothing()
     {

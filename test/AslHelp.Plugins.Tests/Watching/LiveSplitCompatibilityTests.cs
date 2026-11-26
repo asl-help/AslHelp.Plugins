@@ -40,7 +40,7 @@ public sealed class LiveSplitCompatibilityTests
         var text = _blocks.Allocate([.. Encoding.UTF8.GetBytes("hp"), 0]);
         FakeWatcherSource<int> source = new(1);
         var hp = _plugin!.Watch<int>(number);
-        var name = _plugin.WatchString(text, ReadStringType.UTF8, 3);
+        var name = _plugin.WatchString(3, ReadStringType.UTF8, text);
         var chain = _plugin.Watch(source);
         MemoryWatcher<int> lives = new(number);
         MemoryWatcherList watchers = [hp, name, chain, lives];
@@ -66,7 +66,7 @@ public sealed class LiveSplitCompatibilityTests
         var number = _blocks.Allocate(BitConverter.GetBytes(5));
         var text = _blocks.Allocate([.. Encoding.UTF8.GetBytes("hp"), 0]);
         var hp = _plugin!.Watch<int>(number);
-        var name = _plugin.WatchString(text, ReadStringType.UTF8, 3);
+        var name = _plugin.WatchString(3, ReadStringType.UTF8, text);
         MemoryWatcher<int> lives = new(number);
         MemoryWatcherList watchers = [hp, name, lives];
         watchers.UpdateAll(_game!);
@@ -94,7 +94,7 @@ public sealed class LiveSplitCompatibilityTests
     public void Update_AFailedStringReadWithSetZeroOrNull_SetsNullAndRaisesOnChanged()
     {
         var root = _blocks.AllocatePointer(_blocks.Allocate([.. Encoding.UTF8.GetBytes("hp"), 0]));
-        StringWatcher watcher = _plugin!.WatchString(new DeepPointer(root, 0), ReadStringType.UTF8, 3);
+        StringWatcher watcher = _plugin!.WatchString(3, ReadStringType.UTF8, root, 0);
         watcher.FailAction = MemoryWatcher.ReadFailAction.SetZeroOrNull;
         List<(string Old, string Current)> changes = [];
         watcher.OnChanged += (old, current) => changes.Add((old, current));
@@ -120,6 +120,6 @@ public sealed class LiveSplitCompatibilityTests
 
         Assert.That(
             () => _plugin!.Watch<Address>(block),
-            Throws.InvalidOperationException.With.Message.EqualTo(SR.FormatWatchPointerType("Address")));
+            Throws.InvalidOperationException.With.Message.EqualTo(SR.FormatPointerTypeUnsupported("Address")));
     }
 }

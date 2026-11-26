@@ -31,13 +31,13 @@ public sealed class PluginPlayerTests
 
     // The plugin detects 4.19.2 from the stamp of the executable and picks the shipped document. Kind and OldKind both map to byte.
     [Test]
-    public void GetGWorld_RealPlayerWithoutAProfilePath_MapsFixtureValuesIntoCurrent()
+    public void GWorld_RealPlayerWithoutAProfilePath_MapsFixtureValuesIntoCurrent()
     {
         using var player = FixturePlayer.Lock();
         dynamic plugin = Init(player);
 
         var clock = Stopwatch.StartNew();
-        var data = plugin.Unreal.GetGWorld().AuthorityGameMode.FixtureData;
+        var data = plugin.Unreal.GWorld.AuthorityGameMode.FixtureData;
         TestContext.Out.WriteLine($"1st attach: {clock.Elapsed.TotalSeconds:0.00} s");
         plugin.Watchers["hp"] = data.Hp;
         plugin.Watchers["intValue"] = data.IntValue;
@@ -70,12 +70,12 @@ public sealed class PluginPlayerTests
 
     // The viewport of GEngine has the world of the game, so a chain from GEngine reaches the same fixture data.
     [Test]
-    public void GetGEngine_RealPlayer_ReachesTheFixtureData()
+    public void GEngine_RealPlayer_ReachesTheFixtureData()
     {
         using var player = FixturePlayer.Lock();
         dynamic plugin = Init(player);
 
-        plugin.Watchers["intValue"] = plugin.Unreal.GetGEngine().GameViewport.World.AuthorityGameMode.FixtureData.IntValue;
+        plugin.Watchers["intValue"] = plugin.Unreal.GEngine.GameViewport.World.AuthorityGameMode.FixtureData.IntValue;
         var current = Update(1);
 
         Assert.That(current["intValue"], Is.EqualTo(1337));
@@ -152,7 +152,7 @@ public sealed class PluginPlayerTests
         using var player = FixturePlayer.Lock();
         dynamic plugin = Init(player);
 
-        var data = plugin.Unreal.GetGWorld().AuthorityGameMode.FixtureData;
+        var data = plugin.Unreal.GWorld.AuthorityGameMode.FixtureData;
         plugin.Watchers["coord"] = data.Coord;
         plugin.Watchers["second"] = data.IntArray[1];
         plugin.Watchers["two"] = data.Dict["two"];
@@ -176,13 +176,13 @@ public sealed class PluginPlayerTests
 
     // The path checks a step against the objects the game has at that moment, so once FixtureData reads the typo fails at the line.
     [Test]
-    public void GetGWorld_AMisspelledMember_ThrowsWithTheClassAndTheMember()
+    public void GWorld_AMisspelledMember_ThrowsWithTheClassAndTheMember()
     {
         using var player = FixturePlayer.Lock();
         dynamic plugin = Init(player);
-        plugin.Watchers["intValue"] = plugin.Unreal.GetGWorld().AuthorityGameMode.FixtureData.IntValue;
+        plugin.Watchers["intValue"] = plugin.Unreal.GWorld.AuthorityGameMode.FixtureData.IntValue;
         var current = Update(1);
-        var data = plugin.Unreal.GetGWorld().AuthorityGameMode.FixtureData;
+        var data = plugin.Unreal.GWorld.AuthorityGameMode.FixtureData;
 
         using (Assert.EnterMultipleScope())
         {
@@ -213,7 +213,7 @@ public sealed class PluginPlayerTests
         using var player = FixturePlayer.Lock();
         dynamic plugin = Init(player, new { unreal = new { profiles = new[] { profilePath } } });
 
-        plugin.Watchers["intValue"] = plugin.Unreal.GetGWorld().AuthorityGameMode.FixtureData.IntValue;
+        plugin.Watchers["intValue"] = plugin.Unreal.GWorld.AuthorityGameMode.FixtureData.IntValue;
         var current = Update(1);
 
         using (Assert.EnterMultipleScope())
@@ -236,7 +236,7 @@ public sealed class PluginPlayerTests
         plugin.Exit();
         _host.Game = player.Start();
         object second = plugin.Unreal;
-        plugin.Watchers["intValue"] = plugin.Unreal.GetGWorld().AuthorityGameMode.FixtureData.IntValue;
+        plugin.Watchers["intValue"] = plugin.Unreal.GWorld.AuthorityGameMode.FixtureData.IntValue;
         var current = Update(1);
 
         using (Assert.EnterMultipleScope())

@@ -401,7 +401,7 @@ public sealed class LiveSplitTests
 
             init
             {
-                var data = vars.Helper.Unreal.GetGWorld().AuthorityGameMode.FixtureData;
+                var data = vars.Helper.Unreal.GWorld.AuthorityGameMode.FixtureData;
                 vars.Helper.Watchers["hp"] = data.Hp;
                 vars.Helper.Watchers["intValue"] = data.IntValue;
                 vars.Helper.Watchers["x"] = data.Coord.X;
@@ -410,7 +410,7 @@ public sealed class LiveSplitTests
                 vars.Helper.Watchers["second"] = data.IntArray[1];
                 vars.Helper.Watchers["two"] = data.Dict["two"];
                 vars.Helper.Watchers["count"] = data.Items.Count;
-                vars.Helper.Watchers["engine"] = vars.Helper.Unreal.GetGEngine().GameViewport.World.AuthorityGameMode.FixtureData.IntValue;
+                vars.Helper.Watchers["engine"] = vars.Helper.Unreal.GEngine.GameViewport.World.AuthorityGameMode.FixtureData.IntValue;
                 var package = vars.Helper.Unreal.GetPackage("/Script/Fixture");
                 var itemClass = package.GetClass("FixtureItem");
                 vars.Helper.Watchers["item"] = itemClass.GetInstances()[0].ItemName;
@@ -448,7 +448,7 @@ public sealed class LiveSplitTests
                         "surface: changed {0}, phase {1}, header {2}, file {3}",
                         vars.Helper.Watchers["hp"].Changed,
                         vars.Helper.Timer.Phase,
-                        vars.Helper.Memory.Read<short>(new DeepPointer(0)),
+                        vars.Helper.Memory.Read<short>(0),
                         Path.GetFileName(vars.Options.Path));
                 }
                 else if (vars.Ticks == 2)
@@ -510,7 +510,7 @@ public sealed class LiveSplitTests
 
             init
             {
-                var data = vars.Helper.Unreal.GetGWorld().AuthorityGameMode.FixtureData;
+                var data = vars.Helper.Unreal.GWorld.AuthorityGameMode.FixtureData;
                 var hp = vars.Helper.Watch(data.Hp);
                 hp.Name = "hp";
                 var intValue = vars.Helper.Watch(data.IntValue);

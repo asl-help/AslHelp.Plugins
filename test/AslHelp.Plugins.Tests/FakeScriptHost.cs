@@ -34,11 +34,6 @@ internal sealed class FakeScriptHost : IScriptHost
     public List<(string Text, string Caption)> Prompts { get; } = [];
 
     /// <summary>
-    ///     Gets or sets the full path of the script file. The default is <c>Game.asl</c> in the temp folder.
-    /// </summary>
-    public string ScriptPath { get; set; } = Path.Combine(Path.GetTempPath(), "Game.asl");
-
-    /// <summary>
     ///     Gets or sets the exception that every module check throws, like LiveSplit without a field the host reads.
     /// </summary>
     public Exception? ScriptModuleError { get; set; }
@@ -47,6 +42,11 @@ internal sealed class FakeScriptHost : IScriptHost
     ///     Gets the modules that count as the actions of the script. The default is none.
     /// </summary>
     public HashSet<Module> ScriptModules { get; } = [];
+
+    /// <summary>
+    ///     Gets or sets the full path of the script file. The default is <c>Game.asl</c> in the temp folder.
+    /// </summary>
+    public string ScriptPath { get; set; } = Path.Combine(Path.GetTempPath(), "Game.asl");
 
     /// <summary>
     ///     Gets or sets the exception that every added setting throws, like LiveSplit without a member the plugin reads.

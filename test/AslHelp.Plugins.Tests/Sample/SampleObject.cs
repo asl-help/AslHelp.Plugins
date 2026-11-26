@@ -257,14 +257,14 @@ file sealed class SampleWatcher<T>(
     ITickCounter ticks,
     SamplePath path) : Watcher<T>(ticks)
 {
-    protected override Result<T> Read()
-    {
-        return path.Read<T>();
-    }
-
     public override string ToString()
     {
         return path.ToString();
+    }
+
+    protected override Result<T> Read()
+    {
+        return path.Read<T>();
     }
 }
 

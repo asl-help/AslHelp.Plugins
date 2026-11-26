@@ -17,8 +17,8 @@ startup
 
 init
 {
-    vars.Helper.Watchers["hp"] = vars.Helper.Unreal.GetGWorld().AuthorityGameMode.Stats.Hp;
-    vars.Helper.Watchers["lives"] = vars.Helper.Watch<int>(new DeepPointer(0x1234, 0x10));
+    vars.Helper.Watchers["hp"] = vars.Helper.Unreal.GWorld.AuthorityGameMode.Stats.Hp;
+    vars.Helper.Watchers["lives"] = vars.Helper.Watch<int>(0x1234, 0x10);
     vars.Helper.Load();
 }
 
@@ -65,7 +65,7 @@ The watchers of the plugin also work in a LiveSplit `MemoryWatcherList` of the s
 ```cs
 init
 {
-    var hp = vars.Helper.Watch(vars.Helper.Unreal.GetGWorld().AuthorityGameMode.Stats.Hp);
+    var hp = vars.Helper.Watch(vars.Helper.Unreal.GWorld.AuthorityGameMode.Stats.Hp);
     hp.Name = "hp";
     vars.Watchers = new MemoryWatcherList
     {
@@ -112,7 +112,7 @@ startup
 
 init
 {
-    var stats = vars.Helper.Unreal.GetGWorld().AuthorityGameMode.Stats;
+    var stats = vars.Helper.Unreal.GWorld.AuthorityGameMode.Stats;
     vars.Helper.Watchers["hp"] = stats.Hp;
     vars.Helper.Watchers["pos"] = stats.Spawn;
     vars.Helper.Watchers["second"] = stats.Scores[1];
@@ -149,7 +149,7 @@ shutdown
 
 | What | How a script writes it |
 |---|---|
-| roots | `Unreal.GetGWorld()`, `Unreal.GetGEngine()`, `Unreal.GetSubsystem("MySubsystem")` (4.22 and later) |
+| roots | `Unreal.GWorld`, `Unreal.GEngine`, `Unreal.GetSubsystem("MySubsystem")` (4.22 and later) |
 | chain | `world.AuthorityGameMode.Stats.Hp`, `stats.Scores[1]`, `stats.Bosses["final"]`, `stats.Items.Count` |
 | watcher | `Watchers["hp"] = stats.Hp`, then `current.hp`, `old.hp`, `Watchers["hp"].Changed`. `Watch(stats.Hp)` for a list of the script. |
 | one-off read | `Read(stats.Hp)`, `Read<int>(stats.Hp)` |
@@ -215,7 +215,7 @@ Use a `switch` on the version when another build of the game needs other chains:
 init
 {
     version = vars.Helper.Version;
-    var mode = vars.Helper.Unreal.GetGWorld().AuthorityGameMode;
+    var mode = vars.Helper.Unreal.GWorld.AuthorityGameMode;
     switch (version)
     {
         case "1.0":
@@ -234,41 +234,48 @@ init
 
 | Call | Watches |
 |---|---|
-| `Watch<int>(location)` | 1 value, like `int`, `float` or `bool`. It's a `MemoryWatcher<int>`. |
-| `WatchArray<int>(location, 4)` | 4 values in a row. `Changed` is true when any of them changed. |
-| `WatchString(location, ReadStringType.UTF8, 64)` | a string of up to 64 units, in the order of LiveSplit's `StringWatcher`. It's a `StringWatcher`. |
+| `Watch<int>(path)` | 1 value, like `int`, `float` or `bool`. It's a `MemoryWatcher<int>`. |
+| `WatchArray<int>(4, path)` | 4 values in a row. `Changed` is true when any of them changed. |
+| `WatchString(64, ReadStringType.UTF8, path)` | a string of up to 64 units. It's a `StringWatcher`. |
 
-The location is an `IntPtr` address or a `DeepPointer` of LiveSplit, the same as for `new MemoryWatcher<int>(...)`.
+The path starts at an offset into the main module, an offset into a module or an address. Then it reads the pointer there and adds the next offset, once per offset, like a `DeepPointer` of LiveSplit.
 
-| Location | Example |
+| Start | Example |
 |---|---|
-| offset in the main module | `Watch<int>(new DeepPointer(0x1234, 0x10, 0x8))` |
-| offset in a module | `Watch<int>(new DeepPointer("game.dll", 0x1234, 0x10))` |
-| address | `Watch<int>(address)`, with an `IntPtr` from `Memory` |
+| offset in the main module | `Watch<int>(0x1234, 0x10, 0x8)` |
+| offset in a module | `Watch<int>("game.dll", 0x1234, 0x10)` or `Watch<int>(vars.Helper.Memory.Modules["game.dll"], 0x1234, 0x10)` |
+| address | `Watch<int>(address, 0x10)`, with an `IntPtr` from `Memory` |
 
 The length of a string is in bytes for `ASCII` and `UTF8` and in chars for `UTF16`. `AutoDetect` counts in the unit of the encoding it picks, so 64 reads 128 bytes when it picks UTF-16. `game.ReadString` of LiveSplit counts bytes, so its 64 for a UTF-16 string is 32 here. With `AutoDetect`, pass the most chars the string can have.
 
-A read that fails keeps the last value, like in LiveSplit. Set `FailAction` to `SetZeroOrNull` to clear it. A `DeepPointer` reads through LiveSplit. Each read allocates a little and lists the modules of the game when the pointer has a module name. A read at an address doesn't do either. Give a pointer watcher in a list of the script a `Name`, so its log lines show which one failed.
+A watcher finds its module once, so a module that isn't loaded yet fails in the line that creates the watcher. A read that fails keeps the last value, like in LiveSplit. Set `FailAction` to `SetZeroOrNull` to clear it. Give a pointer watcher in a list of the script a `Name`, so its log lines show which one failed.
 
 ## Memory
 
-`vars.Helper.Memory` reads the game right away. Its reads take the same locations as the watchers and throw when they fail.
+`vars.Helper.Memory` reads and writes the game right away. Its reads and writes take the same paths as the watchers and throw when they fail.
 
 | Call | Returns |
 |---|---|
-| `Read<int>(location)`, `ReadArray<int>(location, 4)` | the value or the values |
-| `ReadString(location, ReadStringType.UTF8, 64)` | the string, cut at the 1st 0 |
-| `ReadPointer(location)` | the pointer at the location |
-| `MainModule`, `GetModule("game.dll")` | the module with `Name`, `Path`, `Base` and `Size` |
-| `Scan("48 8B 05 ?? ?? ?? ??", 3)` | the 1st match in the main module plus 3. `Scan("game.dll", signature, 3)` searches a module and `Scan(address, size, signature, 3)` the bytes at an address. |
-| `ScanAll(...)` | every match, with the same forms. Empty when nothing matches. |
-| `ReadGlobal(address)` | the global that an instruction like `48 8B 05` points at, with `address` at its 4-byte operand. Pass the bytes from the operand to the end of the instruction as a 2nd argument when it's not 4. |
+| `Read<int>(path)`, `ReadArray<int>(4, path)` | the value or the values |
+| `ReadString(64, ReadStringType.UTF8, path)` | the string, cut at the 1st 0 |
+| `ReadPointer(path)` | the pointer at the end of the path |
+| `Deref(path)` | the address at the end of the path |
+| `MainModule`, `Modules["game.dll"]` | the module with `Name`, `Path`, `Base` and `Size`. A `foreach` over `Modules` lists every loaded module. `Modules.ContainsKey("game.dll")` is `false` for a module that isn't loaded. |
+| `PointerSize` | the size of a pointer of the game in bytes, 4 or 8 |
+| `Scan("48 8B 05 ?? ?? ?? ??", 3)` | the 1st match in the main module plus 3. `Scan("game.dll", signature, 3)` or `Scan(module, signature, 3)` searches a module and `Scan(address, size, signature, 3)` the bytes at an address. |
+| `ScanGlobal("48 8B 05 ?? ?? ?? ??", 3)` | the global that the instruction at the 1st match points at, with the match plus 3 at its 4-byte operand. Same forms as `Scan`. Pass the bytes from the start of the operand to the end of the instruction as a last argument when it's not 4. On x86 the operand is the address itself. |
+| `ScanBranch("E8 ?? ?? ?? ??", 1)` | the target of the call or jump at the 1st match, with the same forms |
+| `ScanAll(...)`, `ScanAllGlobal(...)`, `ScanAllBranch(...)` | the same for every match. Use them in a `foreach`: the memory is read while the loop runs, so a `break` stops the scan and a 2nd `foreach` scans again. For a count or an index, copy the matches with `new List<IntPtr>(vars.Helper.Memory.ScanAll(...))`. Empty when nothing matches. |
+| `ReadGlobal(address)` | the global that an instruction like `48 8B 05` points at, with `address` at its 4-byte operand. Pass the bytes from the start of the operand to the end of the instruction as a 2nd argument when it's not 4. |
 | `ReadBranch(address)` | the target of a call or jump like `E8`, with `address` at its operand |
 
+`Write(100, path)` and `WriteArray(new byte[] { 0x90, 0x90 }, path)` write a value or the values at the end of a path.
+
+Each read, write, `Deref` and `Scan` has a Try form, like `TryRead<int>(out hp, path)`, `TryWrite(100, path)`, `TryScan(out found, signature)` or `TryScanGlobal(out world, signature, 3)`. It returns `false` instead of throwing when the game, the module, the path or the read fails. A wrong argument, like a negative length, still throws.
+
 ```cs
-IntPtr operand = vars.Helper.Memory.Scan("48 8B 05 ?? ?? ?? ?? 48 85 C0", 3);
-IntPtr world = vars.Helper.Memory.ReadGlobal(operand);
-vars.Helper.Watchers["level"] = vars.Helper.WatchString(new DeepPointer(world, 0x30, 0x0), ReadStringType.UTF16, 64);
+IntPtr world = vars.Helper.Memory.ScanGlobal("48 8B 05 ?? ?? ?? ?? 48 85 C0", 3);
+vars.Helper.Watchers["level"] = vars.Helper.WatchString(64, ReadStringType.UTF16, world, 0x30, 0x0);
 ```
 
 ## Versions
@@ -297,10 +304,10 @@ init
     switch (version)
     {
         case "1.0":
-            vars.Helper.Watchers["hp"] = vars.Helper.Watch<int>(new DeepPointer(0x1234, 0x10));
+            vars.Helper.Watchers["hp"] = vars.Helper.Watch<int>(0x1234, 0x10);
             break;
         case "1.1":
-            vars.Helper.Watchers["hp"] = vars.Helper.Watch<int>(new DeepPointer(0x1250, 0x10));
+            vars.Helper.Watchers["hp"] = vars.Helper.Watch<int>(0x1250, 0x10);
             break;
     }
 
@@ -379,4 +386,4 @@ A parent comes before its children and an id can only be added once. A parent ca
 
 `AslHelp.Plugins.Members` lets a script write the paths of an engine library as code. `new MemberChain(path)` takes any `IMemberPath` of [AslHelp.Engines](https://github.com/asl-help/AslHelp.Engines) and gives `root.A.B`, `[2]`, `["key"]` and `.Count`. A script assigns a chain to `Watchers["name"]` or passes it to `Watch` or `Read`. `DynamicMembers` is the base for any other value whose members a script writes by name, like a package whose classes are its members. `StructMembers` gives the members of a `StructValue` by name. A struct value or an `Address` that reaches a script through `current` or a member of `DynamicMembers` turns into `StructMembers` or an `IntPtr`, also inside an array, a set or a map. A surface gives an `Address` to a script as `(IntPtr)address`. An engine plugin writes a warning with the protected `Log(LogLevel, value)`.
 
-The plugins compile against the master branch of LiveSplit in the submodule `lib/LiveSplit`. After a clone, run `git submodule update --init lib/LiveSplit` and `git -C lib/LiveSplit submodule update --init lib/SpeedrunComSharp components/LiveSplit.ScriptableAutoSplit` before the 1st build. The base doesn't pass its LiveSplit references on, so an engine plugin that calls the watcher or read methods of the base needs its own reference to `LiveSplit.Core` for `DeepPointer`, `ReadStringType` and the watcher types.
+The plugins compile against the master branch of LiveSplit in the submodule `lib/LiveSplit`. After a clone, run `git submodule update --init lib/LiveSplit` and `git -C lib/LiveSplit submodule update --init lib/SpeedrunComSharp components/LiveSplit.ScriptableAutoSplit` before the 1st build. The base doesn't pass its LiveSplit references on, so an engine plugin that calls the watcher or read methods of the base needs its own reference to `LiveSplit.Core` for `ReadStringType` and the watcher types.

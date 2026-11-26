@@ -37,7 +37,7 @@ public sealed class PluginWatcherEdgeTests
     public void MapTo_ATypedWatcherWhosePointerIsNullYet_WritesZero()
     {
         var root = _blocks.AllocatePointer(IntPtr.Zero);
-        _plugin!.Watchers["hp"] = _plugin.Watch<int>(new DeepPointer(root, 0));
+        _plugin!.Watchers["hp"] = _plugin.Watch<int>(root, 0);
         Dictionary<string, object?> current = [];
 
         _plugin.Update();
@@ -56,7 +56,7 @@ public sealed class PluginWatcherEdgeTests
         MemoryWatcherList watchers =
         [
             _plugin!.Watch<int>(number),
-            _plugin.WatchString(text, ReadStringType.UTF8, 3),
+            _plugin.WatchString(3, ReadStringType.UTF8, text),
             _plugin.Watch(source),
         ];
         watchers[0].Name = "hp";
@@ -80,7 +80,7 @@ public sealed class PluginWatcherEdgeTests
     {
         var block = _blocks.Allocate(BitConverter.GetBytes(5));
         var root = _blocks.AllocatePointer(block);
-        MemoryWatcher<int> watcher = _plugin!.Watch<int>(new DeepPointer(root, 0));
+        MemoryWatcher<int> watcher = _plugin!.Watch<int>(root, 0);
         watcher.FailAction = MemoryWatcher.ReadFailAction.SetZeroOrNull;
         List<(int Old, int Current)> changes = [];
         watcher.OnChanged += (old, current) => changes.Add((old, current));
@@ -101,7 +101,7 @@ public sealed class PluginWatcherEdgeTests
     {
         var block = _blocks.Allocate(BitConverter.GetBytes(5));
         var root = _blocks.AllocatePointer(block);
-        MemoryWatcher<int> watcher = _plugin!.Watch<int>(new DeepPointer(root, 0));
+        MemoryWatcher<int> watcher = _plugin!.Watch<int>(root, 0);
         _ = watcher.Update(_game!);
 
         Marshal.WriteIntPtr(root, IntPtr.Zero);
@@ -117,14 +117,14 @@ public sealed class PluginWatcherEdgeTests
         }
     }
 
-    // The array of a DeepPointer compares its contents, so a change in the last of 1,000,000 values counts and an equal read keeps the array.
+    // The array of a path compares its contents, so a change in the last of 1,000,000 values counts and an equal read keeps the array.
     [Test]
-    public void WatchArray_AMillionValuesThroughADeepPointer_FindsAChangeInTheLastOne()
+    public void WatchArray_AMillionValuesThroughAPath_FindsAChangeInTheLastOne()
     {
         const int Length = 1_000_000;
 
         var block = _blocks.AllocateZeroed(Length * sizeof(int));
-        var watcher = _plugin!.WatchArray<int>(new DeepPointer(block), Length);
+        var watcher = _plugin!.WatchArray<int>(Length, _blocks.AllocatePointer(block), 0);
         _ = watcher.Update(_game!);
 
         Marshal.WriteInt32(block, (Length - 1) * sizeof(int), 7);
@@ -140,13 +140,13 @@ public sealed class PluginWatcherEdgeTests
         }
     }
 
-    // An array of 0 values reads as an empty array and never changes, through a DeepPointer and an address alike.
+    // An array of 0 values reads as an empty array and never changes, through a path and an address alike.
     [Test]
     public void WatchArray_ALengthOfZero_GivesAnEmptyArrayThatNeverChanges()
     {
         var block = _blocks.Allocate(BitConverter.GetBytes(5));
-        var byPointer = _plugin!.WatchArray<int>(new DeepPointer(block), 0);
-        var byAddress = _plugin.WatchArray<int>(block, 0);
+        var byPointer = _plugin!.WatchArray<int>(0, _blocks.AllocatePointer(block), 0);
+        var byAddress = _plugin.WatchArray<int>(0, block);
 
         bool[] changes = [.. Enumerable.Range(0, 3).SelectMany(_ => new[] { byPointer.Update(_game!), byAddress.Update(_game!) })];
 
@@ -158,19 +158,19 @@ public sealed class PluginWatcherEdgeTests
         }
     }
 
-    // A negative length fails at the call for an address too, like for a DeepPointer.
+    // A negative length fails at the call for an address and for a path in the main module.
     [Test]
-    public void WatchArrayAndWatchString_AnAddressWithANegativeLength_ThrowArgumentOutOfRange()
+    public void WatchArrayAndWatchString_ANegativeLength_ThrowArgumentOutOfRange()
     {
         var block = _blocks.Allocate(BitConverter.GetBytes(5));
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(() => _plugin!.WatchArray<int>(block, -1), Throws.TypeOf<ArgumentOutOfRangeException>());
-            Assert.That(() => _plugin!.WatchString(block, ReadStringType.UTF8, -1), Throws.TypeOf<ArgumentOutOfRangeException>());
-            Assert.That(() => _plugin!.WatchArray<int>(new DeepPointer(block), -1), Throws.TypeOf<ArgumentOutOfRangeException>());
+            Assert.That(() => _plugin!.WatchArray<int>(-1, block), Throws.TypeOf<ArgumentOutOfRangeException>());
+            Assert.That(() => _plugin!.WatchString(-1, ReadStringType.UTF8, block), Throws.TypeOf<ArgumentOutOfRangeException>());
+            Assert.That(() => _plugin!.WatchArray<int>(-1, 0), Throws.TypeOf<ArgumentOutOfRangeException>());
             Assert.That(
-                () => _plugin!.WatchString(new DeepPointer(block), ReadStringType.UTF16, -1),
+                () => _plugin!.WatchString(-1, ReadStringType.UTF16, 0),
                 Throws.TypeOf<ArgumentOutOfRangeException>());
         }
     }
@@ -180,7 +180,7 @@ public sealed class PluginWatcherEdgeTests
     public void WatchString_AnEmojiThatChangesInItsLowSurrogate_RaisesOnChangedOnce()
     {
         var block = _blocks.Allocate([.. Encoding.Unicode.GetBytes("a\U0001F600"), 0, 0]);
-        StringWatcher watcher = _plugin!.WatchString(block, ReadStringType.UTF16, 4);
+        StringWatcher watcher = _plugin!.WatchString(4, ReadStringType.UTF16, block);
         List<(string Old, string Current)> changes = [];
         watcher.OnChanged += (old, current) => changes.Add((old, current));
         _ = watcher.Update(_game!);

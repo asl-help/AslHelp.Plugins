@@ -5,7 +5,6 @@ using AslHelp.Plugins.Members;
 using AslHelp.Plugins.Watching;
 using System;
 using System.Collections.Generic;
-using DeepPointer = LiveSplit.ComponentUtil.DeepPointer;
 using ReadStringType = LiveSplit.ComponentUtil.ReadStringType;
 
 namespace AslHelp.Plugins;
@@ -13,58 +12,94 @@ namespace AslHelp.Plugins;
 public abstract partial class PluginBase
 {
     /// <summary>
-    ///     Creates a watcher of a value at the end of a pointer path.
+    ///     Creates a watcher of a value at the end of a pointer path that starts in the main module.
     /// </summary>
     /// <remarks>
     ///     The watcher is a LiveSplit <c>MemoryWatcher&lt;T&gt;</c>. Put it in <c>Watchers["name"]</c> or in a
-    ///     <c>MemoryWatcherList</c> of the script. It resolves the pointer path on each read, like LiveSplit does.
+    ///     <c>MemoryWatcherList</c> of the script. It follows the path on each read, like a LiveSplit <c>DeepPointer</c>: it reads
+    ///     the pointer at the start and adds the next offset, once per offset.
     /// </remarks>
     /// <typeparam name="T">The type of the value, like <see langword="int"/> or <see langword="float"/>.</typeparam>
-    /// <param name="deepPointer">The pointer path, like <c>new DeepPointer("game.dll", 0x1234, 0x10)</c>.</param>
+    /// <param name="baseOffset">The offset of the start from the base of the main module.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
     /// <returns>
     ///     The watcher.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="deepPointer"/> is <see langword="null"/>.
+    ///     <paramref name="offsets"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     ///     <typeparamref name="T"/> is <see cref="IntPtr"/>, <see cref="UIntPtr"/> or <see cref="Address"/>,
     ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran or LiveSplit isn't connected to a game.
     /// </exception>
-    public PluginWatcher<T> Watch<T>(DeepPointer deepPointer)
+    public PluginWatcher<T> Watch<T>(long baseOffset, params int[] offsets)
         where T : unmanaged
     {
-        ArgumentNullException.ThrowIfNull(deepPointer);
-        ThrowIfPointer<T>();
+        ArgumentNullException.ThrowIfNull(offsets);
+        PluginMemory.ThrowIfPointer<T>();
 
-        var memory = Memory;
-
-        PointerWatcher<T> watcher = new(_ticks, memory, deepPointer, address => memory.Remote.Read<T>(address));
-
-        return new(_ticks, watcher, _log!);
+        return Watch<T>(Memory.MainModule, baseOffset, offsets);
     }
 
+    /// <inheritdoc cref="Watch{T}(long, int[])"/>
     /// <summary>
-    ///     Creates a watcher of a value at an address.
+    ///     Creates a watcher of a value at the end of a pointer path that starts in a module.
     /// </summary>
     /// <remarks>
-    ///     The watcher is a LiveSplit <c>MemoryWatcher&lt;T&gt;</c>.
+    ///     The watcher finds the module once, so a module that isn't loaded yet fails in the line that creates the watcher.
     /// </remarks>
-    /// <typeparam name="T">The type of the value, like <see langword="int"/> or <see langword="float"/>.</typeparam>
-    /// <param name="address">The address.</param>
-    /// <returns>
-    ///     The watcher.
-    /// </returns>
+    /// <param name="module">The file name of the module, like <c>game.dll</c>, which matches ignoring case.</param>
+    /// <param name="baseOffset">The offset of the start from the base of the module.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     ///     <typeparamref name="T"/> is <see cref="IntPtr"/>, <see cref="UIntPtr"/> or <see cref="Address"/>,
-    ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran or LiveSplit isn't connected to a game.
+    ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran, LiveSplit isn't connected to a game or the
+    ///     module isn't loaded.
     /// </exception>
-    public PluginWatcher<T> Watch<T>(IntPtr address)
+    public PluginWatcher<T> Watch<T>(string module, long baseOffset, params int[] offsets)
         where T : unmanaged
     {
-        ThrowIfPointer<T>();
+        ArgumentNullException.ThrowIfNull(offsets);
+        PluginMemory.ThrowIfPointer<T>();
 
-        return new(_ticks, new MemoryWatcher<T>(_ticks, Memory.Remote, (Address)address), _log!);
+        return Watch<T>(Memory.Modules[module], baseOffset, offsets);
+    }
+
+    /// <inheritdoc cref="Watch{T}(long, int[])"/>
+    /// <summary>
+    ///     Creates a watcher of a value at the end of a pointer path that starts in a module.
+    /// </summary>
+    /// <param name="module">The module, like <c>Memory.MainModule</c>.</param>
+    /// <param name="baseOffset">The offset of the start from the base of the module.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
+    /// </exception>
+    public PluginWatcher<T> Watch<T>(PluginModule module, long baseOffset, params int[] offsets)
+        where T : unmanaged
+    {
+        ArgumentNullException.ThrowIfNull(offsets);
+        PluginMemory.ThrowIfPointer<T>();
+
+        return Watch<T>(PluginMemory.Start(module, baseOffset), offsets);
+    }
+
+    /// <inheritdoc cref="Watch{T}(long, int[])"/>
+    /// <summary>
+    ///     Creates a watcher of a value at the end of a pointer path that starts at an address.
+    /// </summary>
+    /// <param name="address">The address of the start.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
+    public PluginWatcher<T> Watch<T>(IntPtr address, params int[] offsets)
+        where T : unmanaged
+    {
+        ArgumentNullException.ThrowIfNull(offsets);
+        PluginMemory.ThrowIfPointer<T>();
+
+        return new(_ticks, new MemoryWatcher<T>(_ticks, Memory.Remote, (Address)address, PluginMemory.Widen(offsets)), _log!);
     }
 
     /// <summary>
@@ -94,20 +129,22 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
-    ///     Creates a watcher of consecutive values at the end of a pointer path.
+    ///     Creates a watcher of consecutive values at the end of a pointer path that starts in the main module.
     /// </summary>
     /// <remarks>
-    ///     The watcher compares the values 1 by 1, so <c>Changed</c> is <see langword="true"/> when any value changed and an unchanged
-    ///     array keeps its object. <c>Current</c> is an array of <typeparamref name="T"/>.
+    ///     The path works like the path of <see cref="Watch{T}(long, int[])"/>. The watcher compares the values 1 by 1, so
+    ///     <c>Changed</c> is <see langword="true"/> when any value changed and an unchanged array keeps its object. <c>Current</c> is
+    ///     an array of <typeparamref name="T"/>.
     /// </remarks>
     /// <typeparam name="T">The type of a value, like <see langword="int"/> or <see langword="float"/>.</typeparam>
-    /// <param name="deepPointer">The pointer path.</param>
     /// <param name="length">The number of values.</param>
+    /// <param name="baseOffset">The offset of the start from the base of the main module.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
     /// <returns>
     ///     The watcher.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="deepPointer"/> is <see langword="null"/>.
+    ///     <paramref name="offsets"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     <paramref name="length"/> is negative.
@@ -116,68 +153,98 @@ public abstract partial class PluginBase
     ///     <typeparamref name="T"/> is <see cref="IntPtr"/>, <see cref="UIntPtr"/> or <see cref="Address"/>,
     ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran or LiveSplit isn't connected to a game.
     /// </exception>
-    public PluginWatcher WatchArray<T>(DeepPointer deepPointer, int length)
+    public PluginWatcher WatchArray<T>(int length, long baseOffset, params int[] offsets)
         where T : unmanaged
     {
-        ArgumentNullException.ThrowIfNull(deepPointer);
         ArgumentOutOfRangeException.ThrowIfNegative(length);
-        ThrowIfPointer<T>();
+        ArgumentNullException.ThrowIfNull(offsets);
+        PluginMemory.ThrowIfPointer<T>();
 
-        var memory = Memory;
-        PointerWatcher<T[]> watcher = new(
-            _ticks,
-            memory,
-            deepPointer,
-            address => memory.Remote.ReadArray<T>(address, length),
-            ContentsComparer<T>.Instance);
-
-        return new(_ticks, watcher, _log!);
+        return WatchArray<T>(length, Memory.MainModule, baseOffset, offsets);
     }
 
+    /// <inheritdoc cref="WatchArray{T}(int, long, int[])"/>
     /// <summary>
-    ///     Creates a watcher of consecutive values at an address.
+    ///     Creates a watcher of consecutive values at the end of a pointer path that starts in a module.
     /// </summary>
-    /// <remarks>
-    ///     The watcher compares the values like <see cref="WatchArray{T}(DeepPointer, int)"/>.
-    /// </remarks>
-    /// <typeparam name="T">The type of a value, like <see langword="int"/> or <see langword="float"/>.</typeparam>
-    /// <param name="address">The address.</param>
     /// <param name="length">The number of values.</param>
-    /// <returns>
-    ///     The watcher.
-    /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="length"/> is negative.
+    /// <param name="module">The file name of the module, like <c>game.dll</c>, which matches ignoring case.</param>
+    /// <param name="baseOffset">The offset of the start from the base of the module.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     ///     <typeparamref name="T"/> is <see cref="IntPtr"/>, <see cref="UIntPtr"/> or <see cref="Address"/>,
-    ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran or LiveSplit isn't connected to a game.
+    ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran, LiveSplit isn't connected to a game or the
+    ///     module isn't loaded.
     /// </exception>
-    public PluginWatcher WatchArray<T>(IntPtr address, int length)
+    public PluginWatcher WatchArray<T>(int length, string module, long baseOffset, params int[] offsets)
         where T : unmanaged
     {
-        ThrowIfPointer<T>();
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentNullException.ThrowIfNull(offsets);
+        PluginMemory.ThrowIfPointer<T>();
 
-        return new(_ticks, new ArrayWatcher<T>(_ticks, Memory.Remote, length, (Address)address), _log!);
+        return WatchArray<T>(length, Memory.Modules[module], baseOffset, offsets);
+    }
+
+    /// <inheritdoc cref="WatchArray{T}(int, long, int[])"/>
+    /// <summary>
+    ///     Creates a watcher of consecutive values at the end of a pointer path that starts in a module.
+    /// </summary>
+    /// <param name="length">The number of values.</param>
+    /// <param name="module">The module, like <c>Memory.MainModule</c>.</param>
+    /// <param name="baseOffset">The offset of the start from the base of the module.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
+    /// </exception>
+    public PluginWatcher WatchArray<T>(int length, PluginModule module, long baseOffset, params int[] offsets)
+        where T : unmanaged
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentNullException.ThrowIfNull(offsets);
+        PluginMemory.ThrowIfPointer<T>();
+
+        return WatchArray<T>(length, PluginMemory.Start(module, baseOffset), offsets);
+    }
+
+    /// <inheritdoc cref="WatchArray{T}(int, long, int[])"/>
+    /// <summary>
+    ///     Creates a watcher of consecutive values at the end of a pointer path that starts at an address.
+    /// </summary>
+    /// <param name="length">The number of values.</param>
+    /// <param name="address">The address of the start.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
+    public PluginWatcher WatchArray<T>(int length, IntPtr address, params int[] offsets)
+        where T : unmanaged
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentNullException.ThrowIfNull(offsets);
+        PluginMemory.ThrowIfPointer<T>();
+
+        return new(_ticks, new ArrayWatcher<T>(_ticks, Memory.Remote, length, (Address)address, PluginMemory.Widen(offsets)), _log!);
     }
 
     /// <summary>
-    ///     Creates a watcher of a string at the end of a pointer path.
+    ///     Creates a watcher of a string at the end of a pointer path that starts in the main module.
     /// </summary>
     /// <remarks>
-    ///     The watcher is a LiveSplit <c>StringWatcher</c> and takes its parameters in the same order.
+    ///     The path works like the path of <see cref="Watch{T}(long, int[])"/>. The watcher is a LiveSplit <c>StringWatcher</c>.
     /// </remarks>
-    /// <param name="deepPointer">The pointer path.</param>
-    /// <param name="type">The encoding of the string.</param>
     /// <param name="length">
     ///     The number of units of the encoding to read, bytes for ASCII and UTF8 and chars for UTF16. AutoDetect counts in the unit of
     ///     the encoding it picks. The string ends at the 1st 0 in them.
     /// </param>
+    /// <param name="type">The encoding of the string.</param>
+    /// <param name="baseOffset">The offset of the start from the base of the main module.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
     /// <returns>
     ///     The watcher.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="deepPointer"/> is <see langword="null"/>.
+    ///     <paramref name="offsets"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     <paramref name="type"/> isn't a value of <see cref="ReadStringType"/> or <paramref name="length"/> is negative.
@@ -185,45 +252,85 @@ public abstract partial class PluginBase
     /// <exception cref="InvalidOperationException">
     ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran or LiveSplit isn't connected to a game.
     /// </exception>
-    public PluginStringWatcher WatchString(DeepPointer deepPointer, ReadStringType type, int length)
+    public PluginStringWatcher WatchString(int length, ReadStringType type, long baseOffset, params int[] offsets)
     {
-        ArgumentNullException.ThrowIfNull(deepPointer);
-        var stringType = PluginMemory.ToStringType(type);
         ArgumentOutOfRangeException.ThrowIfNegative(length);
+        _ = PluginMemory.ToStringType(type);
+        ArgumentNullException.ThrowIfNull(offsets);
 
-        var memory = Memory;
-
-        PointerWatcher<string> watcher = new(_ticks, memory, deepPointer, address => memory.Remote.ReadString(address, length, stringType));
-
-        return new(_ticks, watcher, _log!);
+        return WatchString(length, type, Memory.MainModule, baseOffset, offsets);
     }
 
+    /// <inheritdoc cref="WatchString(int, ReadStringType, long, int[])"/>
     /// <summary>
-    ///     Creates a watcher of a string at an address.
+    ///     Creates a watcher of a string at the end of a pointer path that starts in a module.
     /// </summary>
-    /// <remarks>
-    ///     The watcher is a LiveSplit <c>StringWatcher</c> and takes its parameters in the same order.
-    /// </remarks>
-    /// <param name="address">The address.</param>
-    /// <param name="type">The encoding of the string.</param>
     /// <param name="length">
     ///     The number of units of the encoding to read, bytes for ASCII and UTF8 and chars for UTF16. AutoDetect counts in the unit of
     ///     the encoding it picks. The string ends at the 1st 0 in them.
     /// </param>
-    /// <returns>
-    ///     The watcher.
-    /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="type"/> isn't a value of <see cref="ReadStringType"/> or <paramref name="length"/> is negative.
+    /// <param name="type">The encoding of the string.</param>
+    /// <param name="module">The file name of the module, like <c>game.dll</c>, which matches ignoring case.</param>
+    /// <param name="baseOffset">The offset of the start from the base of the module.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran or LiveSplit isn't connected to a game.
+    ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran, LiveSplit isn't connected to a game or the
+    ///     module isn't loaded.
     /// </exception>
-    public PluginStringWatcher WatchString(IntPtr address, ReadStringType type, int length)
+    public PluginStringWatcher WatchString(int length, ReadStringType type, string module, long baseOffset, params int[] offsets)
     {
-        var stringType = PluginMemory.ToStringType(type);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        _ = PluginMemory.ToStringType(type);
+        ArgumentNullException.ThrowIfNull(offsets);
 
-        return new(_ticks, new StringWatcher(_ticks, Memory.Remote, length, stringType, (Address)address), _log!);
+        return WatchString(length, type, Memory.Modules[module], baseOffset, offsets);
+    }
+
+    /// <inheritdoc cref="WatchString(int, ReadStringType, long, int[])"/>
+    /// <summary>
+    ///     Creates a watcher of a string at the end of a pointer path that starts in a module.
+    /// </summary>
+    /// <param name="length">
+    ///     The number of units of the encoding to read, bytes for ASCII and UTF8 and chars for UTF16. AutoDetect counts in the unit of
+    ///     the encoding it picks. The string ends at the 1st 0 in them.
+    /// </param>
+    /// <param name="type">The encoding of the string.</param>
+    /// <param name="module">The module, like <c>Memory.MainModule</c>.</param>
+    /// <param name="baseOffset">The offset of the start from the base of the module.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
+    /// </exception>
+    public PluginStringWatcher WatchString(int length, ReadStringType type, PluginModule module, long baseOffset, params int[] offsets)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        _ = PluginMemory.ToStringType(type);
+        ArgumentNullException.ThrowIfNull(offsets);
+
+        return WatchString(length, type, PluginMemory.Start(module, baseOffset), offsets);
+    }
+
+    /// <inheritdoc cref="WatchString(int, ReadStringType, long, int[])"/>
+    /// <summary>
+    ///     Creates a watcher of a string at the end of a pointer path that starts at an address.
+    /// </summary>
+    /// <param name="length">
+    ///     The number of units of the encoding to read, bytes for ASCII and UTF8 and chars for UTF16. AutoDetect counts in the unit of
+    ///     the encoding it picks. The string ends at the 1st 0 in them.
+    /// </param>
+    /// <param name="type">The encoding of the string.</param>
+    /// <param name="address">The address of the start.</param>
+    /// <param name="offsets">The offset to add after each pointer read.</param>
+    public PluginStringWatcher WatchString(int length, ReadStringType type, IntPtr address, params int[] offsets)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        var stringType = PluginMemory.ToStringType(type);
+        ArgumentNullException.ThrowIfNull(offsets);
+
+        return new(_ticks, new StringWatcher(_ticks, Memory.Remote, length, stringType, (Address)address, PluginMemory.Widen(offsets)), _log!);
     }
 
     /// <summary>
@@ -233,7 +340,7 @@ public abstract partial class PluginBase
     ///     Reads every step again, so use it for a value a script needs once, like in <c>init {}</c>.
     ///     A struct value gets its members by name and an object address is an <see cref="IntPtr"/>.
     /// </remarks>
-    /// <param name="chain">The chain, like <c>vars.Helper.Unreal.GetGWorld().GameState.Level</c>.</param>
+    /// <param name="chain">The chain, like <c>vars.Helper.Unreal.GWorld.GameState.Level</c>.</param>
     /// <returns>
     ///     The value.
     /// </returns>
@@ -276,57 +383,5 @@ public abstract partial class PluginBase
 
         return Unwrap(chain.Read<T>());
     }
-
-    // Throw at once, because the size of a pointer depends on the game. An IntPtr would stay at 0 without a log line and an Address
-    // turns into the IntPtr of a script, which the typed Current can't cast back.
-    private static void ThrowIfPointer<T>()
-    {
-        if (typeof(T) == typeof(IntPtr) || typeof(T) == typeof(UIntPtr) || typeof(T) == typeof(Address))
-        {
-            throw new InvalidOperationException(SR.FormatWatchPointerType(typeof(T).Name));
-        }
-    }
 }
 
-/// <summary>
-///     Compares 2 arrays element by element, like <c>ArrayWatcher&lt;T&gt;</c> of AslHelp.Memory.
-/// </summary>
-/// <remarks>
-///     Every read creates a new array, so the default comparer would report a change on every read.
-///     The comparer of <c>ArrayWatcher&lt;T&gt;</c> in AslHelp.Memory isn't public.
-/// </remarks>
-/// <typeparam name="T">The type of an element.</typeparam>
-file sealed class ContentsComparer<T> : IEqualityComparer<T[]?>
-    where T : unmanaged
-{
-    /// <summary>
-    ///     Gets the comparer.
-    /// </summary>
-    public static ContentsComparer<T> Instance { get; } = new();
-
-    /// <inheritdoc/>
-    public bool Equals(T[]? x, T[]? y)
-    {
-        if (x is null || y is null || x.Length != y.Length)
-        {
-            return ReferenceEquals(x, y);
-        }
-
-        var comparer = EqualityComparer<T>.Default;
-        for (int i = 0; i < x.Length; i++)
-        {
-            if (!comparer.Equals(x[i], y[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public int GetHashCode(T[]? obj)
-    {
-        return obj?.Length ?? 0;
-    }
-}

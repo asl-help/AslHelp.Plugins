@@ -40,25 +40,38 @@ public sealed class PluginBaseWatchTests
 
     // The root block points at the value block and the value is 8 bytes into it, like the offsets of LiveSplit.
     [Test]
-    public void Watch_ADeepPointerWithOffsets_ReadsThroughThePointer()
+    public void Watch_APathFromAnAddress_ReadsThroughThePointer()
     {
         var (root, _) = AllocatePath(1234);
 
-        Assert.That(UpdatedCurrent(_plugin!.Watch<int>(new DeepPointer(root, 8))), Is.EqualTo(1234));
+        Assert.That(UpdatedCurrent(_plugin!.Watch<int>(root, 8)), Is.EqualTo(1234));
     }
 
-    // A DeepPointer with only a number starts in the main module, so offset 0 reads the MZ of the executable.
+    // A path with only a number starts in the main module, so offset 0 reads the MZ of the executable.
     [Test]
-    public void Watch_ADeepPointerInTheMainModule_ReadsFromTheMainModule()
+    public void Watch_APathInTheMainModule_ReadsFromTheMainModule()
     {
-        Assert.That(UpdatedCurrent(_plugin!.Watch<ushort>(new DeepPointer(0))), Is.EqualTo(0x5A4D));
+        Assert.That(UpdatedCurrent(_plugin!.Watch<ushort>(0)), Is.EqualTo(0x5A4D));
     }
 
-    // LiveSplit matches the module name ignoring case and offset 0 reads the MZ of that module.
+    // The module name matches ignoring case and offset 0 reads the MZ of that module, by name and as a module.
     [Test]
-    public void Watch_ADeepPointerInAModule_ReadsFromThatModule()
+    public void Watch_APathInAModule_ReadsFromThatModule()
     {
-        Assert.That(UpdatedCurrent(_plugin!.Watch<ushort>(new DeepPointer("KERNEL32.DLL", 0))), Is.EqualTo(0x5A4D));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(UpdatedCurrent(_plugin!.Watch<ushort>("KERNEL32.DLL", 0)), Is.EqualTo(0x5A4D));
+            Assert.That(UpdatedCurrent(_plugin.Watch<ushort>(_plugin.Memory.Modules["kernel32.dll"], 0)), Is.EqualTo(0x5A4D));
+        }
+    }
+
+    // The module of a watcher is found once, so a module that isn't loaded fails in the line that creates the watcher.
+    [Test]
+    public void Watch_InAModuleThatIsntLoaded_ThrowsWithTheName()
+    {
+        Assert.That(
+            () => _plugin!.Watch<int>("missing.dll", 0),
+            Throws.InvalidOperationException.With.Message.EqualTo(SR.FormatModuleNotFound("missing.dll")));
     }
 
     // An address reads the value there, without a pointer on the way.
@@ -72,10 +85,10 @@ public sealed class PluginBaseWatchTests
 
     // A null pointer on the way keeps the last value like DontUpdate in LiveSplit. The plugin logs the reason once.
     [Test]
-    public void Watch_ADeepPointerWithANullPointer_LogsThePointerReasonOnce()
+    public void Watch_APathWithANullPointer_LogsTheReasonOnce()
     {
         var (root, _) = AllocatePath(1234);
-        var watcher = _plugin!.Watch<int>(new DeepPointer(root, 8));
+        var watcher = _plugin!.Watch<int>(root, 8);
         _plugin.Watchers["hp"] = watcher;
         _plugin.Update();
 
@@ -88,7 +101,7 @@ public sealed class PluginBaseWatchTests
             Assert.That(watcher.Current, Is.EqualTo(1234));
             Assert.That(
                 _trace!.Lines.Where(static line => line.Line.Contains("watcher hp: ")).Select(static line => line.Line),
-                Has.One.EndsWith("watcher hp: " + SR.PointerUnresolved));
+                Has.One.Contains("watcher hp: ").And.Contains("0x8"));
         }
     }
 
@@ -97,7 +110,7 @@ public sealed class PluginBaseWatchTests
     public void Watch_AValueThatChanges_SetsChangedAndOld()
     {
         var (root, block) = AllocatePath(1);
-        var watcher = _plugin!.Watch<int>(new DeepPointer(root, 8));
+        var watcher = _plugin!.Watch<int>(root, 8);
         _ = watcher.Update(_game!);
 
         Marshal.WriteInt32(block, 8, 2);
@@ -120,7 +133,7 @@ public sealed class PluginBaseWatchTests
         var (root, _) = AllocatePath(1234);
         Dictionary<string, object?> current = [];
 
-        _plugin!.Watchers["hp"] = _plugin.Watch<int>(new DeepPointer(root, 8));
+        _plugin!.Watchers["hp"] = _plugin.Watch<int>(root, 8);
         _plugin.Update();
         _plugin.Watchers.MapTo(current);
 
@@ -135,8 +148,8 @@ public sealed class PluginBaseWatchTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(UpdatedCurrent(_plugin!.WatchString(block, ReadStringType.UTF8, 5)), Is.EqualTo("hé"));
-            Assert.That(UpdatedCurrent(_plugin.WatchString(new DeepPointer(block), ReadStringType.UTF8, 5)), Is.EqualTo("hé"));
+            Assert.That(UpdatedCurrent(_plugin!.WatchString(5, ReadStringType.UTF8, block)), Is.EqualTo("hé"));
+            Assert.That(UpdatedCurrent(_plugin.WatchString(5, ReadStringType.UTF8, _blocks.AllocatePointer(block), 0)), Is.EqualTo("hé"));
         }
     }
 
@@ -145,7 +158,7 @@ public sealed class PluginBaseWatchTests
     public void WatchString_WithUtf16_GivesTheStringAndChanged()
     {
         var block = _blocks.Allocate([.. Encoding.Unicode.GetBytes("hp"), 0, 0]);
-        var watcher = _plugin!.WatchString(block, ReadStringType.UTF16, 3);
+        var watcher = _plugin!.WatchString(3, ReadStringType.UTF16, block);
         _ = watcher.Update(_game!);
         string before = watcher.Current;
 
@@ -157,7 +170,7 @@ public sealed class PluginBaseWatchTests
             Assert.That(before, Is.EqualTo("hp"));
             Assert.That(watcher.Current, Is.EqualTo("mp"));
             Assert.That(watcher.Changed, Is.True);
-            Assert.That(UpdatedCurrent(_plugin.WatchString(block, ReadStringType.UTF8, 6)), Is.EqualTo("m"));
+            Assert.That(UpdatedCurrent(_plugin.WatchString(6, ReadStringType.UTF8, block)), Is.EqualTo("m"));
         }
     }
 
@@ -169,8 +182,8 @@ public sealed class PluginBaseWatchTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(() => _plugin!.WatchString(block, (ReadStringType)7, 4), Throws.TypeOf<ArgumentOutOfRangeException>());
-            Assert.That(() => _plugin!.WatchString(new DeepPointer(block), (ReadStringType)7, 4), Throws.TypeOf<ArgumentOutOfRangeException>());
+            Assert.That(() => _plugin!.WatchString(4, (ReadStringType)7, block), Throws.TypeOf<ArgumentOutOfRangeException>());
+            Assert.That(() => _plugin!.WatchString(4, (ReadStringType)7, 0), Throws.TypeOf<ArgumentOutOfRangeException>());
         }
     }
 
@@ -179,7 +192,7 @@ public sealed class PluginBaseWatchTests
     public void WatchArray_OneElementChanges_SetsChanged()
     {
         var block = _blocks.AllocateZeroed(16);
-        var watcher = _plugin!.WatchArray<int>(block, 4);
+        var watcher = _plugin!.WatchArray<int>(4, block);
         _ = watcher.Update(_game!);
 
         Marshal.WriteInt32(block, 12, 5);
@@ -201,7 +214,7 @@ public sealed class PluginBaseWatchTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(() => _plugin!.Watch<int>(IntPtr.Zero), Throws.InvalidOperationException.With.Message.EqualTo(SR.GameNotConnected));
-            Assert.That(() => _plugin!.Watch<int>(new DeepPointer(0)), Throws.InvalidOperationException.With.Message.EqualTo(SR.GameNotConnected));
+            Assert.That(() => _plugin!.Watch<int>(0), Throws.InvalidOperationException.With.Message.EqualTo(SR.GameNotConnected));
         }
     }
 
@@ -212,10 +225,10 @@ public sealed class PluginBaseWatchTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                () => _plugin!.Watch<IntPtr>(new DeepPointer(0)),
-                Throws.InvalidOperationException.With.Message.EqualTo(SR.FormatWatchPointerType("IntPtr")));
+                () => _plugin!.Watch<IntPtr>(0),
+                Throws.InvalidOperationException.With.Message.EqualTo(SR.FormatPointerTypeUnsupported("IntPtr")));
             Assert.That(
-                () => _plugin!.WatchArray<UIntPtr>(IntPtr.Zero, 2),
+                () => _plugin!.WatchArray<UIntPtr>(2, IntPtr.Zero),
                 Throws.InvalidOperationException.With.Message.Contains("Memory.ReadPointer"));
         }
     }

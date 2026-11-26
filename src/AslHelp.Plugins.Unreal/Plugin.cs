@@ -36,7 +36,7 @@ public sealed class Plugin : PluginBase
     }
 
     /// <summary>
-    ///     Gets the roots and the packages of the game, like <c>GetGWorld()</c> and <c>GetPackage("/Script/Engine")</c>.
+    ///     Gets the roots and the packages of the game, like <c>GWorld</c> and <c>GetPackage("/Script/Engine")</c>.
     /// </summary>
     /// <remarks>
     ///     Attaches on the 1st use per game process with the profile document that fits the engine version of the game.

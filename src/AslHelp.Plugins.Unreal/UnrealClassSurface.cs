@@ -11,7 +11,7 @@ namespace AslHelp.Plugins.Unreal;
 /// </summary>
 public sealed class UnrealClassSurface
 {
-    private const string GetJustification = "The lookups of every engine plugin are Get methods.";
+    private const string GetJustification = "A lookup that reads the game is a Get method in every engine plugin, like GetProperty.";
 
     private readonly UnrealClass _class;
 

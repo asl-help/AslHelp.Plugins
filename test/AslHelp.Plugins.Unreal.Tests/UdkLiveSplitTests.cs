@@ -10,13 +10,13 @@ namespace AslHelp.Plugins.Unreal.Tests;
 
 public sealed class UdkLiveSplitTests
 {
+    // The script writes this line on its 2nd update with the value of the chain watcher in its own list.
+    private const string ClassicLine = "[info] [Udk] classic: intValue 1337";
+
     private const string PluginFile = "asl-help-unreal";
 
     // The script writes this line on its 1st update.
     private const string ValuesLine = "[info] [Udk] values: intValue 1337, x 1";
-
-    // The script writes this line on its 2nd update with the value of the chain watcher in its own list.
-    private const string ClassicLine = "[info] [Udk] classic: intValue 1337";
 
     private static readonly TimeSpan _pollInterval = TimeSpan.FromMilliseconds(250);
 

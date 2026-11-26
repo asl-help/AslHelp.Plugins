@@ -95,7 +95,7 @@ public sealed class PluginWatcherTests
     public void Update_AStringThatChanges_RaisesOnChangedOfStringWatcher()
     {
         var block = _blocks.Allocate([.. Encoding.UTF8.GetBytes("hp"), 0]);
-        StringWatcher watcher = _plugin!.WatchString(block, ReadStringType.UTF8, 3);
+        StringWatcher watcher = _plugin!.WatchString(3, ReadStringType.UTF8, block);
         List<(string Old, string Current)> changes = [];
         watcher.OnChanged += (old, current) => changes.Add((old, current));
 
@@ -119,7 +119,7 @@ public sealed class PluginWatcherTests
     {
         var block = _blocks.Allocate(BitConverter.GetBytes(5));
         MemoryWatcher<int> number = _plugin!.Watch<int>(block);
-        StringWatcher text = _plugin.WatchString(block, ReadStringType.UTF8, 4);
+        StringWatcher text = _plugin.WatchString(4, ReadStringType.UTF8, block);
         var value = _plugin.Watch(new FakeWatcherSource<int>(5));
 
         using (Assert.EnterMultipleScope())
@@ -204,7 +204,7 @@ public sealed class PluginWatcherTests
     public void Update_AFailedTypedReadWithSetZeroOrNull_SetsZero()
     {
         var root = _blocks.AllocatePointer(_blocks.Allocate(BitConverter.GetBytes(5)));
-        var watcher = _plugin!.Watch<int>(new DeepPointer(root, 0));
+        var watcher = _plugin!.Watch<int>(root, 0);
         watcher.FailAction = MemoryWatcher.ReadFailAction.SetZeroOrNull;
         _ = watcher.Update(_game!);
 
@@ -363,7 +363,7 @@ public sealed class PluginWatcherTests
     public void Update_AnArrayWithEqualContents_KeepsTheSameArrayAndIsNotAChange()
     {
         var block = _blocks.AllocateZeroed(16);
-        var watcher = _plugin!.WatchArray<int>(new DeepPointer(block), 4);
+        var watcher = _plugin!.WatchArray<int>(4, block);
         _ = watcher.Update(_game!);
         object first = watcher.Current;
 
@@ -386,8 +386,8 @@ public sealed class PluginWatcherTests
     public void Update_AFloatArrayFrom0ToMinus0_IsNotAChangeAtBothLocations()
     {
         var block = _blocks.AllocateZeroed(8);
-        var pointerWatcher = _plugin!.WatchArray<float>(new DeepPointer(block), 2);
-        var addressWatcher = _plugin.WatchArray<float>(block, 2);
+        var pointerWatcher = _plugin!.WatchArray<float>(2, _blocks.AllocatePointer(block), 0);
+        var addressWatcher = _plugin.WatchArray<float>(2, block);
         _ = pointerWatcher.Update(_game!);
         _ = addressWatcher.Update(_game!);
 
