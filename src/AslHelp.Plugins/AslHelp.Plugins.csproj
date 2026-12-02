@@ -35,9 +35,11 @@
 
   <ItemGroup>
     <PackageReference Include="AslHelp.Engines" />
+    <PackageReference Include="AslHelp.Logging" />
     <PackageReference Include="AslHelp.Memory" />
     <PackageReference Include="AslHelp.Memory.Remote" />
-    <PackageReference Include="AslHelp.Shared" />
+    <PackageReference Include="AslHelp.Options" />
+    <PackageReference Include="AslHelp.Results" />
     <PackageReference Include="System.Text.Json" />
   </ItemGroup>
 
