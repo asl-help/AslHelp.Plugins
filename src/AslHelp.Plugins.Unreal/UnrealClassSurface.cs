@@ -79,7 +79,7 @@ public sealed class UnrealClassSurface
     [SuppressMessage("Design", "CA1024:Use properties where appropriate", Justification = GetJustification)]
     public UnrealPropertySurface[] GetProperties()
     {
-        return [.. _class.GetProperties().Unwrap().Select(static property => new UnrealPropertySurface(property))];
+        return [.. _class.Properties.Unwrap().Select(static property => new UnrealPropertySurface(property))];
     }
 
     /// <summary>

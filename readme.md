@@ -159,7 +159,7 @@ shutdown
 | members | `klass.GetProperty("Hp")`, `klass.GetProperties()` |
 | live objects | `klass.GetInstances()[0].ItemName`, each instance starts a chain |
 | subclasses | `klass.GetDerivedClasses()` |
-| version and profile | `Unreal.EngineVersion` (like `4.19.2`) and `Unreal.ProfileName` (the picked document) |
+| version and profile | `Unreal.EngineVersion` (like `4.19.2` or `3.7258` for a UDK build) and `Unreal.ProfileName` (the picked document) |
 
 `vars.Log` writes a package and a class as their name. `vars.Log(klass.GetProperty("Hp"))` writes `IntProperty Hp @ 0x88 (4 bytes)` and `vars.Log(stats.Hp)` writes `GWorld.AuthorityGameMode.Stats.Hp`. A class written as a member of a package, like `package.Item`, only works for a name that isn't a member of the package itself (`Name`, `Address`, `GetClass`, `GetClasses`). Use `GetClass` for those.
 
@@ -185,9 +185,8 @@ A chain doesn't read the game while a script writes it, so a misspelled member s
 
 | Option | What it does |
 |---|---|
-| `unreal.version` | Engine version of the game, like `4.27.2`, for an executable without an engine version stamp. |
+| `unreal.version` | Engine version of the game, like `4.27.2`, for an executable without an engine version stamp. A UDK version is 3 and the engine build, like `3.8225`. |
 | `unreal.configuration` | `shipping` or `development`. The default reads it from the name of the executable, which is a guess for a development build. |
-| `unreal.guess` | `allow` or `disallow`. When no document lists the version of the game, `allow` takes the nearest document and logs a warning and `disallow` fails the attach. The default is `allow`, so a game on a patch that nobody measured still works. |
 | `unreal.profiles` | Paths of more profile documents, relative to the script. `just measure` in [AslHelp.Engines](https://github.com/asl-help/AslHelp.Engines) writes them. They win over the shipped documents for the versions they list. |
 
 ```jsonc
@@ -202,9 +201,9 @@ A chain doesn't read the game while a script writes it, so a misspelled member s
 | `unreal version: 4.19.2` | the version the plugin read or got from `unreal.version`, once per game process |
 | `unreal platform: win-x64-shipping` | the platform key of the documents |
 | `unreal profile: Profiles/unreal4-4.18.3-win-x64-shipping.json` | the picked document, the full path for a file of `unreal.profiles` |
-| `unreal profile warning: No profile lists unreal4 4.19.9 win-x64-shipping. Using 4.19.2 of the same minor.` | warning when no document lists the version and the plugin guessed. Set `unreal.guess` to `disallow` to fail instead. |
+| `unreal profile warning: No profile lists unreal4 4.28.0 win-x64-shipping. Using 4.27.2, the nearest lower version.` | warning when no document lists the minor of the game and the plugin took the document of a lower minor |
 | `unreal attach: ok` | the plugin found the engine in the game |
-| `unreal attach: The 4.19.2 profile doesn't fit the game (...). ...` | the attach failed, once per reason |
+| `unreal attach: Can't find NameTable in Game.exe. ...` | the attach failed, once per reason |
 | `watcher hp: Can't read GWorld.AuthorityGameMode.Stats.Hp: GWorld.AuthorityGameMode is null.` | a watcher of a chain can't read. The plugin checks the latest read on each update and logs each reason once. |
 | `watcher hp: GameMode doesn't have a member Hpp.` | error when the 1st read shows a typo |
 | `watcher hp: ok` | it reads again |

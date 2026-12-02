@@ -1,41 +1,31 @@
 using AslHelp.Engines.Unreal;
-using AslHelp.Options;
 using System;
-using System.Text.Json;
+using System.ComponentModel.DataAnnotations;
 
 namespace AslHelp.Plugins.Unreal.Options;
 
 /// <summary>
-///     Marks a string option as an Unreal Engine version, like <c>4.27.2</c> or <c>2010-09</c>.
+///     Marks a string option as an Unreal Engine version, like <c>4.27.2</c> or <c>3.8225</c> for a UDK build.
 /// </summary>
 /// <remarks>
-///     Accepts the versions that <c>UnrealTarget.Detect</c> accepts, so a typo fails in <c>startup {}</c> and not on the 1st attach.
+///     Accepts what <c>UnrealTarget.ParseVersion</c> reads when its major and minor fit the rule of <c>UnrealTarget.Detect</c>, so a
+///     major or a minor that the attach refuses fails in <c>startup {}</c>. <c>ParseVersion</c> reads every run of digits as 1 part and
+///     skips the text between them, so text around the digits passes too.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = false)]
-internal sealed class UnrealVersionAttribute : OptionValidationAttribute
+internal sealed class UnrealVersionAttribute : ValidationAttribute
 {
     /// <inheritdoc/>
-    public override void Validate(object value, string origin, string path)
+    protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {
-        ArgumentNullException.ThrowIfNull(value);
-
-        // Check the major like UnrealTarget.Detect, which takes a year for UDK and 4 or more for Unreal Engine 4 and 5.
-        if (UnrealTarget.ParseVersion(value.ToString()) is not { } version || version.Parts[0] < 4)
+        if (value is not string text)
         {
-            throw new JsonException(SR.FormatVersionInvalid(origin, path, value));
+            return ValidationResult.Success;
         }
-    }
 
-    /// <inheritdoc/>
-    public override void WriteSchema(Utf8JsonWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-
-        writer.WriteStartObject();
-        writer.WriteStartArray("type");
-        writer.WriteStringValue("string");
-        writer.WriteStringValue("null");
-        writer.WriteEndArray();
-        writer.WriteEndObject();
+        // Take 3 for a UDK build and 4 or more for Unreal Engine 4 and 5, with a minor.
+        return UnrealTarget.ParseVersion(text) is { Parts: { Count: >= 2 } parts } && parts[0] is >= 3 and < 2000
+            ? ValidationResult.Success
+            : new ValidationResult(SR.FormatVersionInvalid(text));
     }
 }

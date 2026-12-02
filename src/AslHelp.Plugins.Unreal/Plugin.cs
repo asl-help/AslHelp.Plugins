@@ -32,7 +32,7 @@ public sealed class Plugin : PluginBase
         : base(scriptHost)
     {
         var optionsPart = AddOptions<UnrealPluginOptions>();
-        _unreal = new(this, new UnrealEngine(optionsPart, () => ScriptFolder, Log));
+        _unreal = new(this, new UnrealEngine(optionsPart, () => ScriptFolder, () => Logger));
     }
 
     /// <summary>
@@ -40,7 +40,8 @@ public sealed class Plugin : PluginBase
     /// </summary>
     /// <remarks>
     ///     Attaches on the 1st use per game process with the profile document that fits the engine version of the game.
-    ///     A failed attach throws and the plugin tries again 64 uses later, so LiveSplit runs <c>init {}</c> again until the game is ready.
+    ///     A failed attach throws, so LiveSplit runs <c>init {}</c> again until the game is ready. The plugin tries again on the next use
+    ///     while name 0 of the name table doesn't read yet and 64 uses later after any other failure.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     ///     <see cref="PluginBase.Initialize()"/> didn't run yet, <see cref="PluginBase.Shutdown"/> already ran, LiveSplit isn't

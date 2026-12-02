@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace AslHelp.Plugins.Unreal.Tests;
 
@@ -59,23 +60,20 @@ public sealed class PluginTests
                 $"{MainModuleName()} doesn't have an engine version stamp. Pass the version, like 4.27.2."));
     }
 
-    // version picks a shipped document, which doesn't fit the test host, so the message has the target and the picked version.
+    // version picks a shipped document, which doesn't fit the test host, so the message has the global and the executable.
     [Test]
-    public void Unreal_AVersionOptionOnAProcessWithoutTheEngine_ThrowsWithTheTargetAndThePickedVersion()
+    public void Unreal_AVersionOptionOnAProcessWithoutTheEngine_ThrowsWithTheGlobalAndTheExecutable()
     {
         _plugin!.Initialize(new { unreal = new { version = Version } });
 
-        Assert.That(
-            () => _plugin!.Unreal,
-            Throws.InvalidOperationException.With.Message.StartsWith($"The {Version} profile doesn't fit the game (unreal4 {Version} {Key}).")
-                .And.Message.Contains("NameTable"));
+        Assert.That(() => _plugin!.Unreal, Throws.InvalidOperationException.With.Message.StartsWith("Can't find NameTable in "));
     }
 
-    // No document lists 4.19.9, so the catalog takes 4.19.2 of the same minor and the warning goes to the log once per process.
+    // No document lists the minor 4.28, so the catalog takes 4.27.2 as the nearest lower version and the warning goes to the log once per process.
     [Test]
-    public void Unreal_AGuessedProfile_LogsTheVersionThePlatformTheProfileAndTheWarning()
+    public void Unreal_AProfileOfALowerMinor_LogsTheVersionThePlatformTheProfileAndTheWarning()
     {
-        _plugin!.Initialize(new { unreal = new { version = "4.19.9" } });
+        _plugin!.Initialize(new { unreal = new { version = "4.28.0" } });
 
         for (int i = 0; i < 129; i++)
         {
@@ -84,29 +82,14 @@ public sealed class PluginTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(UnrealLines(TraceEventType.Information, "unreal version: "), Is.EqualTo(["unreal version: 4.19.9"]));
+            Assert.That(UnrealLines(TraceEventType.Information, "unreal version: "), Is.EqualTo(["unreal version: 4.28.0"]));
             Assert.That(UnrealLines(TraceEventType.Information, "unreal platform: "), Is.EqualTo([$"unreal platform: {Key}"]));
             Assert.That(
                 UnrealLines(TraceEventType.Information, "unreal profile: "),
-                Is.EqualTo([$"unreal profile: Profiles/unreal4-4.18.3-{Key}.json"]));
+                Is.EqualTo([$"unreal profile: Profiles/unreal4-4.26.2-{Key}.json"]));
             Assert.That(
                 UnrealLines(TraceEventType.Warning, "unreal profile warning: "),
-                Is.EqualTo([$"unreal profile warning: No profile lists unreal4 4.19.9 {Key}. Using {Version} of the same minor."]));
-        }
-    }
-
-    // guess disallow refuses the nearest document, so the attach fails with the version a guess would take and nothing gets logged as a pick.
-    [Test]
-    public void Unreal_AGuessOfDisallow_ThrowsWithTheNearestVersion()
-    {
-        _plugin!.Initialize(new { unreal = new { version = "4.19.9", guess = "disallow" } });
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(
-                () => _plugin!.Unreal,
-                Throws.InvalidOperationException.With.Message.StartsWith($"No profile lists unreal4 4.19.9 {Key}.").And.Message.Contains(Version));
-            Assert.That(_trace!.Texts, Has.None.Contains("unreal profile"));
+                Is.EqualTo([$"unreal profile warning: No profile lists unreal4 4.28.0 {Key}. Using 4.27.2, the nearest lower version."]));
         }
     }
 
@@ -201,6 +184,22 @@ public sealed class PluginTests
         }
     }
 
+    // A name 0 that doesn't read yet fails as not ready, so the plugin attaches again on the next use and not 64 uses later.
+    [Test]
+    public void Unreal_ANameTableThatDoesntReadYet_AttachesAgainOnTheNextUse()
+    {
+        string profile = Path.Combine(_folder, "not-ready.json");
+        File.WriteAllText(profile, NotReadyProfile());
+        _plugin!.Initialize(new { logLevel = "debug", unreal = new { version = Version, profiles = new[] { profile } } });
+
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.That(() => _plugin!.Unreal, Throws.InvalidOperationException.With.Message.StartsWith("Name 0 doesn't read yet."));
+        }
+
+        Assert.That(_trace!.Texts.Count(static line => line.Contains("global located: NameTable: ")), Is.EqualTo(2));
+    }
+
     // An empty file and a document that isn't an object both fail as the profile message with the path, not as a raw parser error.
     [TestCase("")]
     [TestCase("[]")]
@@ -292,6 +291,20 @@ public sealed class PluginTests
     private static string ProfilePath()
     {
         return Path.Combine(TestContext.CurrentContext.TestDirectory, "profile.json");
+    }
+
+    // Start the name table and the object array at the base of the executable, whose 1st 8 bytes don't point at readable memory.
+    private static string NotReadyProfile()
+    {
+        var document = JsonNode.Parse(File.ReadAllText(ProfilePath()))!;
+        var globals = document["globals"]!;
+
+        foreach (string global in new[] { "NameTable", "GUObjectArray" })
+        {
+            globals[global] = new JsonObject { ["4.18.3"] = new JsonArray(new JsonObject { ["offset"] = 0 }) };
+        }
+
+        return document.ToJsonString();
     }
 
     private static string MainModuleName()

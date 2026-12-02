@@ -58,13 +58,13 @@ public sealed class PluginProfilesTests
         Assert.That(() => _plugin!.Unreal, Throws.InvalidOperationException.With.Message.StartsWith($"Can't read the profile {_folder}"));
     }
 
-    // The options check doesn't look into the items of a list, so the attach shows the option instead of an empty path.
+    // The options refuse a null item of a list, so Initialize fails with the option instead of the attach with an empty path.
     [Test]
-    public void Unreal_ANullProfilesEntry_ThrowsWithTheOption()
+    public void Initialize_ANullProfilesEntry_ThrowsWithTheOption()
     {
-        _plugin!.Initialize(new { unreal = new { version = Version, profiles = _nullProfile } });
-
-        Assert.That(() => _plugin!.Unreal, Throws.InvalidOperationException.With.Message.EqualTo("An entry of unreal.profiles is null."));
+        Assert.That(
+            () => _plugin!.Initialize(new { unreal = new { version = Version, profiles = _nullProfile } }),
+            Throws.InvalidOperationException.With.Message.Contains("'unreal.profiles[0]' can't be null."));
     }
 
     // The same file loads twice. The 2nd copy wins its versions like any later file, so the pick is that path.
@@ -101,7 +101,7 @@ public sealed class PluginProfilesTests
     {
         _plugin!.Initialize(new { unreal = new { version = Version, configuration = "Shipping" } });
 
-        Assert.That(() => _plugin!.Unreal, Throws.InvalidOperationException.With.Message.StartsWith($"The {Version} profile doesn't fit the game"));
+        Assert.That(() => _plugin!.Unreal, Throws.InvalidOperationException.With.Message.StartsWith("Can't find NameTable in "));
 
         Assert.That(_trace!.Texts, Has.One.EndsWith($"unreal profile: Profiles/unreal4-4.18.3-{Platform}-shipping.json"));
     }

@@ -17,17 +17,6 @@ internal abstract record ProfileError : ResultError
     {
         return new PathInvalidError(path, reason);
     }
-
-    /// <summary>
-    ///     Creates the error for a <see langword="null"/> entry of the option, like <c>"profiles": [null]</c>.
-    /// </summary>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static ProfileError PathNull()
-    {
-        return new PathNullError();
-    }
 }
 
 file sealed record PathInvalidError(
@@ -35,9 +24,4 @@ file sealed record PathInvalidError(
     string Reason) : ProfileError
 {
     public override string Message => SR.FormatProfilePathInvalid(Path, Reason);
-}
-
-file sealed record PathNullError : ProfileError
-{
-    public override string Message => SR.ProfilePathNull;
 }

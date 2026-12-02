@@ -24,17 +24,17 @@ public sealed class UnrealSurface
     /// <summary>
     ///     Initializes a new instance of the <see cref="UnrealSurface"/> class.
     /// </summary>
-    /// <param name="unrealGame">The game, attached with a selection.</param>
-    internal UnrealSurface(UnrealGame unrealGame)
+    /// <param name="unrealGame">The attached game.</param>
+    /// <param name="selection">The pick of the profile document that the game attached with.</param>
+    internal UnrealSurface(UnrealGame unrealGame, ProfileSelection<UnrealProfile> selection)
     {
         _unrealGame = unrealGame;
-
-        // Take the pick of the game, because an attach with a selection always sets it.
-        _selection = unrealGame.Selection!;
+        _selection = selection;
     }
 
     /// <summary>
-    ///     Gets the engine version of the game, like <c>4.19.2</c>, which the plugin read from the executable or took from <c>unreal.version</c>.
+    ///     Gets the engine version of the game, like <c>4.19.2</c> or <c>3.7258</c> for a UDK build, which the plugin read from the executable
+    ///     or took from <c>unreal.version</c>.
     /// </summary>
     public string EngineVersion => _selection.Target.Version.Text;
 
@@ -42,12 +42,12 @@ public sealed class UnrealSurface
     ///     Gets the profile document that the plugin picked, like <c>Profiles/unreal4-4.18.3-win-x64-shipping.json</c> for a shipped
     ///     document or the full path of a file of <c>unreal.profiles</c>.
     /// </summary>
-    public string ProfileName => _selection.Entry.Source;
+    public string ProfileName => _selection.Source;
 
     /// <summary>
     ///     Gets the chain that starts at the <c>GEngine</c> global, like <c>GEngine.GameViewport.World</c>.
     /// </summary>
-    public MemberChain GEngine => new(_unrealGame.GEngine.Path);
+    public MemberChain GEngine => new(_unrealGame.GEngine);
 
     /// <summary>
     ///     Gets the chain that starts at the <c>GWorld</c> global, like <c>GWorld.AuthorityGameMode</c>.
@@ -56,7 +56,7 @@ public sealed class UnrealSurface
     ///     On Unreal Engine 3 the class <c>World</c> doesn't have any reflected properties, so start at <see cref="GEngine"/> or at
     ///     an instance of a class there.
     /// </remarks>
-    public MemberChain GWorld => new(_unrealGame.GWorld.Path);
+    public MemberChain GWorld => new(_unrealGame.GWorld);
 
     /// <summary>
     ///     Finds the loaded package called <paramref name="name"/>, ignoring case.
@@ -113,6 +113,6 @@ public sealed class UnrealSurface
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return new MemberChain(_unrealGame.FindSubsystem(name).Unwrap().Path);
+        return new MemberChain(_unrealGame.FindSubsystem(name).Unwrap());
     }
 }

@@ -64,7 +64,7 @@ public sealed class UdkLiveSplitTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(_lines, Has.One.EndsWith("facts: 2010-09, Profiles/unreal3-2010-09.json"), Describe);
+            Assert.That(_lines, Has.One.EndsWith("facts: 3.7258, Profiles/unreal3-2010-08-BETA.json"), Describe);
             Assert.That(_lines, Has.One.EndsWith(ValuesLine), Describe);
         }
     }

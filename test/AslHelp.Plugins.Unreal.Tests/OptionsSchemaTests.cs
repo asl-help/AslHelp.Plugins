@@ -25,12 +25,11 @@ public sealed class OptionsSchemaTests
         }
 
         using var schema = JsonDocument.Parse(actual);
-        var properties = schema.RootElement.GetProperty("properties").GetProperty("unreal").GetProperty("properties");
+        var properties = schema.RootElement.GetProperty("$defs").GetProperty("UnrealOptions").GetProperty("properties");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(properties.TryGetProperty("configuration", out _), Is.True);
-            Assert.That(properties.TryGetProperty("guess", out _), Is.True);
             Assert.That(properties.TryGetProperty("profiles", out _), Is.True);
             Assert.That(properties.TryGetProperty("version", out _), Is.True);
             Assert.That(properties.TryGetProperty("profile", out _), Is.False);

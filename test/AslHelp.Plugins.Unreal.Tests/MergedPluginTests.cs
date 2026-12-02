@@ -108,7 +108,7 @@ public sealed class MergedPluginTests
         }
     }
 
-    // ILRepack drops a 2nd resource with the same name, so the SR of each of the 7 merged assemblies has its own resource name.
+    // ILRepack drops a 2nd resource with the same name, so the SR of each of the 9 merged assemblies has its own resource name.
     [Test]
     public void SR_OfEveryMergedAssembly_ReadsItsResources()
     {
@@ -119,7 +119,7 @@ public sealed class MergedPluginTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(resourceManagers, Has.Length.EqualTo(7));
+            Assert.That(resourceManagers, Has.Length.EqualTo(9));
             Assert.That(
                 resourceManagers.Select(static manager => manager.GetResourceSet(CultureInfo.InvariantCulture, true, true)?.Cast<DictionaryEntry>()),
                 Has.All.Not.Empty);
@@ -161,8 +161,6 @@ public sealed class MergedPluginTests
                     "AslHelp.Plugins.Members.MemberChain",
                     // A script only gets it as an object in current, so its MergePluginPublicType item keeps it public.
                     "AslHelp.Plugins.Members.StructMembers",
-                    // PluginModules derives from it, so a script reaches its Keys and TryGetValue.
-                    "AslHelp.Collections.LazyKeyedCollection`2",
                     "AslHelp.Plugins.PluginBase",
                     "AslHelp.Plugins.PluginMemory",
                     "AslHelp.Plugins.PluginModule",
@@ -183,8 +181,8 @@ public sealed class MergedPluginTests
                 names,
                 Has.None.EqualTo("AslHelp.Engines.Unreal.UnrealGame")
                     .And.None.EqualTo("AslHelp.Engines.Unreal.UnrealProfile")
-                    .And.None.EqualTo("AslHelp.Engines.Unreal.Paths.UnrealPath")
-                    .And.None.EqualTo("AslHelp.Options.Binding.OptionsBinder")
+                    .And.None.EqualTo("AslHelp.Engines.Unreal.Paths.MemberPath")
+                    .And.None.EqualTo("AslHelp.Options.OptionsReader")
                     .And.None.EqualTo("AslHelp.Memory.Watching.MemoryWatcher`1"));
         }
     }

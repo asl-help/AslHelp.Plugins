@@ -74,15 +74,6 @@ public sealed class PluginOptionsTests
             Throws.InvalidOperationException.With.Message.Contains("debug").And.Message.Contains("shipping").And.Message.Contains("development"));
     }
 
-    // The guess is a choice too, so a typo fails in startup {} with the spellings it takes.
-    [Test]
-    public void Initialize_AnUnknownGuess_ThrowsWithTheChoices()
-    {
-        Assert.That(
-            () => _plugin!.Initialize(new { unreal = new { guess = "never" } }),
-            Throws.InvalidOperationException.With.Message.Contains("never").And.Message.Contains("allow").And.Message.Contains("disallow"));
-    }
-
     // The binder checks the keys of the nested object, so the unknown key profile fails in startup {} and not on the 1st attach.
     [Test]
     public void Initialize_AnUnknownUnrealKey_ThrowsWithTheKey()
@@ -93,17 +84,18 @@ public sealed class PluginOptionsTests
     }
 
     // The version is checked like the configuration, so text that isn't an engine version fails in startup {} and not on each attach.
+    // A UDK release like 2010-09 isn't a version, because a UDK version is 3 and the engine build.
     [TestCase("abc")]
-    [TestCase("3.0")]
+    [TestCase("2010-09")]
     public void Initialize_AVersionThatIsntAnEngineVersion_ThrowsWithTheOptionAndTheText(string version)
     {
         Assert.That(
             () => _plugin!.Initialize(new { unreal = new { version } }),
-            Throws.InvalidOperationException.With.Message.Contains($"unreal.version to '{version}', which isn't an Unreal Engine version"));
+            Throws.InvalidOperationException.With.Message.Contains("version").And.Message.Contains($"'{version}' isn't an Unreal Engine version"));
     }
 
-    // A UDK release is a year and a month, so 2010-09 passes the check like 4.27.2.
-    [TestCase("2010-09")]
+    // A UDK version is 3 and the engine build, so 3.7258 passes the check like 4.27.2.
+    [TestCase("3.7258")]
     [TestCase("4.27.2")]
     public void Initialize_AUdkAndAnUnreal4Version_Pass(string version)
     {
