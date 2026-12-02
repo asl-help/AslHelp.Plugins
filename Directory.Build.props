@@ -36,6 +36,12 @@
     <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
   </ItemGroup>
 
+  <!-- Versioning. -->
+  <PropertyGroup>
+    <MinVerDefaultPreReleaseIdentifiers>preview.0</MinVerDefaultPreReleaseIdentifiers>
+    <MinVerMinimumMajorMinor>1.0</MinVerMinimumMajorMinor>
+  </PropertyGroup>
+
   <!-- Set the path here, because the ILRepack package reads it while its targets load. -->
   <PropertyGroup>
     <ILRepackTargetsFile>$(RootPath)/eng/MergePlugin.targets</ILRepackTargetsFile>
