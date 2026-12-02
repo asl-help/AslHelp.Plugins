@@ -11,7 +11,6 @@
     <LiveSplitPath>$(LibPath)/LiveSplit</LiveSplitPath>
 
     <ArtifactsPath>$(RootPath)/artifacts</ArtifactsPath>
-    <_PackageProps>$(MSBuildProjectDirectory)/$(MSBuildProjectName).Package.props</_PackageProps>
   </PropertyGroup>
 
   <!-- Shared properties. -->
@@ -47,29 +46,9 @@
     <ILRepackTargetsFile>$(RootPath)/eng/MergePlugin.targets</ILRepackTargetsFile>
   </PropertyGroup>
 
-  <!-- Packaging. -->
-  <PropertyGroup Condition="Exists('$(_PackageProps)')">
-    <IsPackable>true</IsPackable>
-
-    <Authors>ero</Authors>
-    <RepositoryUrl>https://github.com/asl-help/AslHelp.Plugins</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
-    <PackageReleaseNotes>$(RepositoryUrl)/blob/main/changelog.md</PackageReleaseNotes>
-
-    <PackageLicenseExpression>0BSD</PackageLicenseExpression>
-    <PackageReadmeFile>readme.md</PackageReadmeFile>
-
-    <IncludeSymbols>true</IncludeSymbols>
-    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <EmbedUntrackedSources>true</EmbedUntrackedSources>
-  </PropertyGroup>
-
   <!-- CI. -->
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
-
-  <Import Condition="Exists('$(_PackageProps)')" Project="$(_PackageProps)" />
 
 </Project>
