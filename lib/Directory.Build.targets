@@ -1,0 +1,5 @@
+<Project>
+
+  <!-- Keep the Directory.Build.targets of the repo out of the LiveSplit projects. -->
+
+</Project>

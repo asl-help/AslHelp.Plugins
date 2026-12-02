@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <TargetFramework>net4.8.1</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="asl-help-unreal" />
+    <InternalsVisibleTo Include="AslHelp.Plugins.Unreal.Tests" />
+  </ItemGroup>
+
+  <!--
+    LiveSplit ships these assemblies and the packages they use.
+    Private keeps the assemblies out of the build output and the merge, ExcludeAssets does the same for the packages, like SharpDX.
+    PrivateAssets keeps both from a project that references the base.
+  -->
+  <ItemGroup>
+    <ProjectReference
+      Include="$(LiveSplitPath)/src/LiveSplit.Core/LiveSplit.Core.csproj"
+      ExcludeAssets="runtime"
+      Private="false"
+      PrivateAssets="all" />
+    <ProjectReference
+      Include="$(LiveSplitPath)/src/LiveSplit.View/LiveSplit.View.csproj"
+      ExcludeAssets="runtime"
+      Private="false"
+      PrivateAssets="all" />
+    <ProjectReference
+      Include="$(LiveSplitPath)/components/LiveSplit.ScriptableAutoSplit/src/LiveSplit.ScriptableAutoSplit/LiveSplit.ScriptableAutoSplit.csproj"
+      ExcludeAssets="runtime"
+      Private="false"
+      PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AslHelp.Engines" />
+    <PackageReference Include="AslHelp.Logging" />
+    <PackageReference Include="AslHelp.Memory" />
+    <PackageReference Include="AslHelp.Memory.Remote" />
+    <PackageReference Include="AslHelp.Options" />
+    <PackageReference Include="AslHelp.Results" />
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+</Project>

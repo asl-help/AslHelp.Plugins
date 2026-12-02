@@ -1,0 +1,57 @@
+<Project>
+
+  <PropertyGroup>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!-- AslHelp packages. -->
+  <ItemGroup>
+    <PackageVersion Include="AslHelp.Engines" Version="1.0.0-preview.1" />
+    <PackageVersion Include="AslHelp.Engines.Unreal" Version="1.0.0-preview.1" />
+    <PackageVersion Include="AslHelp.Logging" Version="0.1.0-preview.1" />
+    <PackageVersion Include="AslHelp.Memory" Version="1.0.0-preview.1" />
+    <PackageVersion Include="AslHelp.Memory.Remote" Version="1.0.0-preview.1" />
+    <PackageVersion Include="AslHelp.Options" Version="0.1.0-preview.1" />
+    <PackageVersion Include="AslHelp.Results" Version="0.1.0-preview.1" />
+  </ItemGroup>
+
+  <!-- Shared package versions. -->
+  <ItemGroup>
+    <PackageVersion Include="ILRepack.Lib.MSBuild.Task" Version="2.0.48" />
+    <PackageVersion Include="System.Memory" Version="4.6.3" />
+    <PackageVersion Include="System.Text.Json" Version="10.0.8" />
+  </ItemGroup>
+
+  <!-- Test package versions. -->
+  <ItemGroup>
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="NUnit" Version="5.0.0" />
+    <PackageVersion Include="NUnit.Analyzers" Version="4.15.0" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="6.3.1" />
+  </ItemGroup>
+
+  <!-- Global packages. -->
+  <ItemGroup>
+    <GlobalPackageReference Include="Meziantou.Polyfill" Version="1.0.174" />
+    <GlobalPackageReference Include="Microsoft.CodeAnalysis.ResxSourceGenerator" Version="5.0.0-1.25277.114" />
+    <GlobalPackageReference Include="MinVer" Version="8.0.0" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <MeziantouPolyfill_IncludedPolyfills>
+      M:System.ArgumentNullException.ThrowIfNull(System.Object,System.String);
+      M:System.ArgumentOutOfRangeException.ThrowIfNegative``1(;
+      M:System.Convert.ToHexStringLower(System.Byte[]);
+      M:System.Convert.ToHexStringLower(System.Byte[],System.Int32,System.Int32);
+      T:System.Diagnostics.CodeAnalysis.AllowNullAttribute;
+      T:System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute;
+      T:System.Diagnostics.CodeAnalysis.NotNullAttribute;
+      T:System.Diagnostics.CodeAnalysis.NotNullWhenAttribute;
+      T:System.Runtime.CompilerServices.CallerArgumentExpressionAttribute;
+      T:System.Runtime.CompilerServices.IsExternalInit;
+    </MeziantouPolyfill_IncludedPolyfills>
+  </PropertyGroup>
+
+</Project>

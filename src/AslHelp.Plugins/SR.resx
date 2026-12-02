@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AlertCaption" xml:space="preserve">
+    <value>LiveSplit | {0}</value>
+  </data>
+  <data name="AlertGameTime" xml:space="preserve">
+    <value>The auto splitter of {0} uses Game Time. Switch the timer to Game Time?</value>
+  </data>
+  <data name="AlertLoadless" xml:space="preserve">
+    <value>The auto splitter of {0} removes loads from Game Time. Switch the timer to Game Time?</value>
+  </data>
+  <data name="AlertRealTime" xml:space="preserve">
+    <value>The auto splitter of {0} uses Real Time. Switch the timer to Real Time?</value>
+  </data>
+  <data name="GameAccessDenied" xml:space="preserve">
+    <value>{0}. A game that runs as admin needs LiveSplit to run as admin too.</value>
+  </data>
+  <data name="GameNotConnected" xml:space="preserve">
+    <value>LiveSplit isn't connected to the game. Use the engine in init {} or later.</value>
+  </data>
+  <data name="HostFieldNotFound" xml:space="preserve">
+    <value>Can't find the field {0}.{1} of type {2}. This LiveSplit version isn't supported.</value>
+  </data>
+  <data name="HostFieldReadOnly" xml:space="preserve">
+    <value>The field {0}.{1} is readonly. This LiveSplit version isn't supported.</value>
+  </data>
+  <data name="HostLiveSplitNotFound" xml:space="preserve">
+    <value>Can't find the LiveSplit timer window. The plugin only runs inside LiveSplit.</value>
+  </data>
+  <data name="HostNotInScript" xml:space="preserve">
+    <value>The plugin only works in a script action, like startup {}.</value>
+  </data>
+  <data name="HostScriptNotFound" xml:space="preserve">
+    <value>Can't find the script that loaded the plugin in the layout or the splits.</value>
+  </data>
+  <data name="InitializeOutsideStartup" xml:space="preserve">
+    <value>Initialize() only works in startup {{}}, not in {0}.</value>
+  </data>
+  <data name="InitializeTwice" xml:space="preserve">
+    <value>Initialize() already ran. Call it once, in startup {}.</value>
+  </data>
+  <data name="LogFileInvalidLevel" xml:space="preserve">
+    <value>Unknown log level {0}. Use 1 of {1}.</value>
+  </data>
+  <data name="LogFileNotOpened" xml:space="preserve">
+    <value>Can't open the log file {0}. {1}</value>
+  </data>
+  <data name="LogFileOutsideScriptFolder" xml:space="preserve">
+    <value>Can't write the log file {0}. Log files have to be in the script folder {1}.</value>
+  </data>
+  <data name="MemberIndexCount" xml:space="preserve">
+    <value>{0} takes 1 index, not {1}.</value>
+  </data>
+  <data name="MemberKeyInvalid" xml:space="preserve">
+    <value>{0} can't take a key of type {1}. Use an integer, a string or a bool.</value>
+  </data>
+  <data name="MemberNotFound" xml:space="preserve">
+    <value>{0} doesn't have a member {1}. Members: {2}.</value>
+  </data>
+  <data name="MemberNotIndexable" xml:space="preserve">
+    <value>{0} doesn't take an index.</value>
+  </data>
+  <data name="MemoryClosed" xml:space="preserve">
+    <value>The game process changed. Get Memory again in init {}.</value>
+  </data>
+  <data name="ModuleFilePathUnknown" xml:space="preserve">
+    <value>The path of module '{0}' isn't known, so its file can't be read.</value>
+  </data>
+  <data name="ModuleFileUnreadable" xml:space="preserve">
+    <value>Couldn't read the module file '{0}'. {1}</value>
+  </data>
+  <data name="ModuleNotFound" xml:space="preserve">
+    <value>Module {0} isn't loaded.</value>
+  </data>
+  <data name="NotInitialized" xml:space="preserve">
+    <value>The plugin isn't initialized. Call Initialize() in startup {} first.</value>
+  </data>
+  <data name="OptionsDefaultsSource" xml:space="preserve">
+    <value>the default options</value>
+  </data>
+  <data name="OptionsFileNotFound" xml:space="preserve">
+    <value>Can't find the options file {0}.</value>
+  </data>
+  <data name="OptionsInvalid" xml:space="preserve">
+    <value>Can't read options from {0}. {1}</value>
+  </data>
+  <data name="OptionsNotOptions" xml:space="preserve">
+    <value>Initialize() takes the path of an options file or an object with options, not {0}.</value>
+  </data>
+  <data name="OptionsObjectSource" xml:space="preserve">
+    <value>the Initialize() object</value>
+  </data>
+  <data name="OptionsSchemaTitle" xml:space="preserve">
+    <value>Plugin options</value>
+  </data>
+  <data name="PointerTypeUnsupported" xml:space="preserve">
+    <value>Can't read, write or watch an {0}. Its size depends on the game, so read it with Memory.ReadPointer.</value>
+  </data>
+  <data name="ScanNotFoundInModule" xml:space="preserve">
+    <value>Can't find the signature {0} in module {1}.</value>
+  </data>
+  <data name="ScanNotFoundInRange" xml:space="preserve">
+    <value>Can't find the signature {0} in the {2} bytes at {1}.</value>
+  </data>
+  <data name="ScanTailBelowOperand" xml:space="preserve">
+    <value>The tail counts from the start of the 4-byte operand, so it is at least 4.</value>
+  </data>
+  <data name="SettingColumnCount" xml:space="preserve">
+    <value>Settings.Add() tables take 1 to 5 columns ({1}), not {0}.</value>
+  </data>
+  <data name="SettingDuplicateId" xml:space="preserve">
+    <value>Setting {0} already exists.</value>
+  </data>
+  <data name="SettingsOutsideStartup" xml:space="preserve">
+    <value>Settings.Add() only works in startup {{}}, not in {0}.</value>
+  </data>
+  <data name="SettingUnknownParent" xml:space="preserve">
+    <value>Can't add setting {0}. Its parent {1} doesn't exist yet.</value>
+  </data>
+  <data name="SettingWrongCell" xml:space="preserve">
+    <value>Settings.Add() row {0}: {1} has to be {2}, not {3}.</value>
+  </data>
+  <data name="ShutDown" xml:space="preserve">
+    <value>The plugin can't read the game or open log files after shutdown {}.</value>
+  </data>
+  <data name="StringTypeInvalid" xml:space="preserve">
+    <value>Unknown ReadStringType {0}. Use AutoDetect, ASCII, UTF8 or UTF16.</value>
+  </data>
+  <data name="VersionNoEntries" xml:space="preserve">
+    <value>Can't detect the version. The versions option is empty.</value>
+  </data>
+  <data name="WatcherNotFound" xml:space="preserve">
+    <value>Can't find a watcher called {0}. Register it in init {{}} first.</value>
+  </data>
+  <data name="WatcherValueInvalid" xml:space="preserve">
+    <value>Watchers only take a MemoryWatcher, a chain or an IWatcherSource, not a {0}.</value>
+  </data>
+</root>

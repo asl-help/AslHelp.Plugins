@@ -1,0 +1,464 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plugin options",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "gameName": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The name of the game in the log lines and the default log file name. The default is the name of the script file."
+    },
+    "logFiles": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LogFileOptions"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The log files to open, in the folder of the script."
+    },
+    "logLevel": {
+      "anyOf": [
+        {
+          "enum": [
+            "trace",
+            "debug",
+            "information",
+            "warning",
+            "error",
+            "off"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:[tT][rR][aA][cC][eE]|[dD][eE][bB][uU][gG]|[iI][nN][fF][oO][rR][mM][aA][tT][iI][oO][nN]|[wW][aA][rR][nN][iI][nN][gG]|[eE][rR][rR][oO][rR]|[oO][fF][fF])$"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The lowest level of a log line that reaches the LiveSplit log. The default is information."
+    },
+    "settings": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Dictionary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The settings to add, by id."
+    },
+    "versions": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VersionOptions"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The game versions to detect, in order. The 1st version that matches wins."
+    },
+    "unreal": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnrealOptions"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The options of the Unreal engine."
+    },
+    "unreal:configuration": {
+      "anyOf": [
+        {
+          "enum": [
+            "shipping",
+            "development"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:[sS][hH][iI][pP][pP][iI][nN][gG]|[dD][eE][vV][eE][lL][oO][pP][mM][eE][nN][tT])$"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The build configuration of the game, which picks the profile document. The default reads it from the name of the executable."
+    },
+    "unreal:profiles": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The paths of more profile documents, relative to the script. They win over the shipped documents for the versions they list."
+    },
+    "unreal:version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The engine version of the game, like 4.27.2 or 3.8225 for a UDK build, for an executable without an engine version stamp."
+    }
+  },
+  "patternProperties": {
+    "^settings:[\\s\\S]+$": {
+      "$ref": "#/$defs/SettingOptions"
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "settings"
+        ]
+      },
+      "then": {
+        "propertyNames": {
+          "not": {
+            "pattern": "^settings:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "unreal"
+        ]
+      },
+      "then": {
+        "propertyNames": {
+          "not": {
+            "pattern": "^unreal:"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "LogFileOptions": {
+      "type": "object",
+      "properties": {
+        "linesToErase": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            {
+              "type": "string",
+              "pattern": "^-?0x[0-9a-fA-F]+$"
+            }
+          ],
+          "description": "The number of lines to erase from the start of the file when it grows past maxLines.",
+          "default": 512
+        },
+        "logLevel": {
+          "anyOf": [
+            {
+              "enum": [
+                "trace",
+                "debug",
+                "information",
+                "warning",
+                "error",
+                "off"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[tT][rR][aA][cC][eE]|[dD][eE][bB][uU][gG]|[iI][nN][fF][oO][rR][mM][aA][tT][iI][oO][nN]|[wW][aA][rR][nN][iI][nN][gG]|[eE][rR][rR][oO][rR]|[oO][fF][fF])$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The lowest level of a line in the file. The default is the logLevel of the plugin."
+        },
+        "maxLines": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            {
+              "type": "string",
+              "pattern": "^-?0x[0-9a-fA-F]+$"
+            }
+          ],
+          "description": "The number of lines the file can have before the oldest lines get erased.",
+          "default": 4096
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The path of the file, relative to the script. The default is the game name with .log."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Dictionary": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/SettingOptions"
+      }
+    },
+    "SettingOptions": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dictionary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The settings under this one, by id."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the check box starts checked.",
+          "default": true
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The text next to the check box. The default is the id."
+        },
+        "toolTip": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The text shown on hover."
+        }
+      },
+      "patternProperties": {
+        "^children:[\\s\\S]+$": {
+          "$ref": "#/$defs/SettingOptions"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "children"
+            ]
+          },
+          "then": {
+            "propertyNames": {
+              "not": {
+                "pattern": "^children:"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "VersionOptions": {
+      "type": "object",
+      "properties": {
+        "hash": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "pattern": "^(?:[0-9a-fA-F]{64})$"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The SHA256 hash of the module file as 64 hex digits."
+        },
+        "memorySize": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            {
+              "type": "string",
+              "pattern": "^-?0x[0-9a-fA-F]+$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The size of the module in memory, like ModuleMemorySize in LiveSplit."
+        },
+        "module": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the module to check. The default is the main module."
+        },
+        "version": {
+          "allOf": [
+            {
+              "type": "string"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            },
+            {
+              "pattern": "[^\\t-\\r ]"
+            }
+          ],
+          "description": "The name of the version. 2 entries can have the same name, like the Steam and the GOG build of 1 version."
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "hash"
+              ],
+              "properties": {
+                "hash": {
+                  "not": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "required": [
+                "memorySize"
+              ],
+              "properties": {
+                "memorySize": {
+                  "not": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "UnrealOptions": {
+      "type": "object",
+      "properties": {
+        "configuration": {
+          "anyOf": [
+            {
+              "enum": [
+                "shipping",
+                "development"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[sS][hH][iI][pP][pP][iI][nN][gG]|[dD][eE][vV][eE][lL][oO][pP][mM][eE][nN][tT])$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The build configuration of the game, which picks the profile document. The default reads it from the name of the executable."
+        },
+        "profiles": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The paths of more profile documents, relative to the script. They win over the shipped documents for the versions they list."
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The engine version of the game, like 4.27.2 or 3.8225 for a UDK build, for an executable without an engine version stamp."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
