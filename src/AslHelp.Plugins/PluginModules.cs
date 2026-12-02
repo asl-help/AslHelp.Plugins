@@ -1,6 +1,6 @@
-using AslHelp.Collections;
 using AslHelp.Memory;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 
@@ -12,10 +12,12 @@ namespace AslHelp.Plugins;
 /// <remarks>
 ///     A <see langword="foreach"/> lists the modules again each time. A lookup by name lists them only when no module found
 ///     so far has the name, because a game can load a module after <c>init {}</c> started. A found module stays until a list
-///     shows the name at another address, so its file is hashed once.
+///     shows its name at another address, so its file is hashed once.
 /// </remarks>
-public sealed class PluginModules : LazyKeyedCollection<string, PluginModule>
+public sealed class PluginModules : IEnumerable<PluginModule>
 {
+    // The modules found so far by file name, ignoring case.
+    private readonly Dictionary<string, PluginModule> _found = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly PluginMemory _memory;
 
     /// <summary>
@@ -23,10 +25,19 @@ public sealed class PluginModules : LazyKeyedCollection<string, PluginModule>
     /// </summary>
     /// <param name="memory">The memory of the game process, which lists the modules.</param>
     internal PluginModules(PluginMemory memory)
-        : base(StringComparer.OrdinalIgnoreCase)
     {
         _memory = memory;
     }
+
+    /// <summary>
+    ///     Gets the file names of the modules found so far.
+    /// </summary>
+    public IEnumerable<string> Keys => [.. _found.Keys];
+
+    /// <summary>
+    ///     Gets the modules found so far.
+    /// </summary>
+    public IEnumerable<PluginModule> Values => [.. _found.Values];
 
     /// <summary>
     ///     Gets the loaded module with a file name, which matches ignoring case.
@@ -38,13 +49,13 @@ public sealed class PluginModules : LazyKeyedCollection<string, PluginModule>
     /// <exception cref="InvalidOperationException">
     ///     The module isn't loaded, Windows didn't list the modules or the game process changed.
     /// </exception>
-    public new PluginModule this[string name]
+    public PluginModule this[string name]
     {
         get
         {
             ArgumentNullException.ThrowIfNull(name);
 
-            return _memory.FindModule(name) ?? throw new InvalidOperationException(FormatKeyNotFound(name));
+            return _memory.FindModule(name) ?? throw new InvalidOperationException(SR.FormatModuleNotFound(name));
         }
     }
 
@@ -58,7 +69,7 @@ public sealed class PluginModules : LazyKeyedCollection<string, PluginModule>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="name"/> is <see langword="null"/>.
     /// </exception>
-    public new bool ContainsKey(string name)
+    public bool ContainsKey(string name)
     {
         return TryGetValue(name, out _);
     }
@@ -72,7 +83,7 @@ public sealed class PluginModules : LazyKeyedCollection<string, PluginModule>
     /// <exception cref="InvalidOperationException">
     ///     Windows didn't list the modules or the game process changed.
     /// </exception>
-    public override IEnumerator<PluginModule> GetEnumerator()
+    public IEnumerator<PluginModule> GetEnumerator()
     {
         return Keep(_memory.ListModules()).GetEnumerator();
     }
@@ -88,13 +99,19 @@ public sealed class PluginModules : LazyKeyedCollection<string, PluginModule>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="name"/> is <see langword="null"/>.
     /// </exception>
-    public new bool TryGetValue(string name, [NotNullWhen(true)] out PluginModule? module)
+    public bool TryGetValue(string name, [NotNullWhen(true)] out PluginModule? module)
     {
         ArgumentNullException.ThrowIfNull(name);
 
         module = null;
 
         return !_memory.IsClosed && Find(name).TryUnwrap(out module, out _) && module is not null;
+    }
+
+    /// <inheritdoc/>
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
     }
 
     /// <summary>
@@ -109,7 +126,8 @@ public sealed class PluginModules : LazyKeyedCollection<string, PluginModule>
     /// </exception>
     internal Result<PluginModule?> Find(string name)
     {
-        if (TryGetFound(name, out var found))
+        // Skip the found modules once the game process changed, so the read of Remote throws for the old process.
+        if (!_memory.IsClosed && _found.TryGetValue(name, out var found))
         {
             return found;
         }
@@ -130,24 +148,8 @@ public sealed class PluginModules : LazyKeyedCollection<string, PluginModule>
         return Result.Ok<PluginModule?>(null);
     }
 
-    /// <inheritdoc/>
-    protected override string FormatKeyNotFound(string key)
-    {
-        return SR.FormatModuleNotFound(key);
-    }
-
-    /// <inheritdoc/>
-    protected override bool TryGetKey(PluginModule value, [MaybeNullWhen(false)] out string key)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-
-        key = value.Name;
-
-        return true;
-    }
-
-    // Give back the module kept for a name, so a module is the same object in a list and in a lookup and hashes its file
-    // once. Keep a listed module that isn't kept yet.
+    // Return the module found before for a name, so a module is the same object in a list and in a lookup and hashes its
+    // file once. Keep a listed module that wasn't found before.
     private IEnumerable<PluginModule> Keep(IReadOnlyList<MemoryModule> modules)
     {
         HashSet<string> listed = [with(StringComparer.OrdinalIgnoreCase)];
@@ -161,22 +163,17 @@ public sealed class PluginModules : LazyKeyedCollection<string, PluginModule>
                 continue;
             }
 
-            if (TryGetFound(module.Name, out var kept))
+            // Keep the module found before only while it stays at its address, because a game can load a module again elsewhere.
+            if (_found.TryGetValue(module.Name, out var kept) && kept.Range == module.Range)
             {
-                if (kept.Range == module.Range)
-                {
-                    yield return kept;
-                    continue;
-                }
-
-                // Forget every kept module, because the game loaded this one again at another address and the
-                // collection can't replace 1 item.
-                Clear();
+                yield return kept;
+                continue;
             }
 
             PluginModule fresh = new(module);
+            _found[fresh.Name] = fresh;
 
-            yield return TryGetValue(fresh.Name, [fresh], out kept) ? kept : fresh;
+            yield return fresh;
         }
     }
 }
