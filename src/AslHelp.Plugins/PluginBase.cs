@@ -183,6 +183,22 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
+    ///     Gets the logger that writes lines under <c>asl-help</c>, for the engine library of an engine plugin.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///     <see cref="Initialize()"/> didn't run yet.
+    /// </exception>
+    protected Logger Logger
+    {
+        get
+        {
+            ThrowIfNotInitialized();
+
+            return _log!.PluginLogger;
+        }
+    }
+
+    /// <summary>
     ///     Gets the full path of the folder of the script, which relative paths of the options start in.
     /// </summary>
     /// <exception cref="InvalidOperationException">

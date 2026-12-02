@@ -145,7 +145,7 @@ shutdown
 }
 ```
 
-`vars.Helper.Unreal` throws until the game is ready, so LiveSplit runs `init {}` again until it works. After a failed attach the plugin tries again 64 inits later.
+`vars.Helper.Unreal` throws until the game is ready, so LiveSplit runs `init {}` again until it works. While the game is still starting, the plugin tries again on every init. After any other failed attach it tries again 64 inits later.
 
 | What | How a script writes it |
 |---|---|

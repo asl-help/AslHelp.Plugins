@@ -1,3 +1,4 @@
+using AslHelp.Plugins.Errors;
 using System;
 
 namespace AslHelp.Plugins;
@@ -44,8 +45,9 @@ public sealed class AttachedEngine<TSurface>
     /// </summary>
     /// <remarks>
     ///     Attaches on the 1st use and returns the same surface until the game process changes.
-    ///     A failed attach throws. The plugin tries again 64 uses later and throws the same message until then, so
-    ///     <c>init {}</c> runs again until the game is ready. A new game process tries at once.
+    ///     A failed attach throws, so <c>init {}</c> runs again until the game is ready. An attach that failed with an
+    ///     <see cref="AttachNotReadyError"/> tries again on the next use. After any other failure the plugin tries again 64 uses later
+    ///     and throws the same message until then. A new game process tries at once.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     ///     The plugin isn't initialized or is shut down, LiveSplit isn't connected to a game, the game process doesn't open,
@@ -74,13 +76,15 @@ public sealed class AttachedEngine<TSurface>
                 }
             }
 
-            var mainModule = memory.MainModule.Module;
+            var attach = _engine.Attach(memory.Remote, memory.MainModule.Module);
+
+            // Keep the memory only once the engine returned, so an engine that throws gets called again on the next use.
             _memory = memory;
 
-            if (!_engine.Attach(memory.Remote, mainModule).TryUnwrap(out var surface, out error))
+            if (!attach.TryUnwrap(out var surface, out error))
             {
                 _error = error;
-                _skips = RetryInterval - 1;
+                _skips = error is AttachNotReadyError ? 0 : RetryInterval - 1;
                 throw new InvalidOperationException(error.Message);
             }
 
