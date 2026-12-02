@@ -371,7 +371,7 @@ public sealed class PluginBaseWatcherCheckTests
         }
     }
 
-    // The engine can't check the step on the null Boss, so the 1st read after Boss is there logs the typo once as an error.
+    // A step doesn't read the game, so the 1st read after Boss is there logs the typo once as an error.
     [Test]
     public void Update_AChainWithAMemberTheClassDoesntHave_LogsOneErrorWithTheChainText()
     {

@@ -28,7 +28,7 @@ public sealed class PluginBaseReadTests
         _game?.Dispose();
     }
 
-    // Boss is null when the chain gets built, so Count keeps both readings. A list later reads its number of items.
+    // Boss is null when the chain gets built and a list later reads its number of items.
     [Test]
     public void Read_ACountOnAListThatCameLater_ReadsTheNumberOfItems()
     {
@@ -55,7 +55,7 @@ public sealed class PluginBaseReadTests
         Assert.That(() => _plugin!.Read<string>(count), Throws.InvalidOperationException.With.Message.EqualTo("World.Boss.Count isn't a String."));
     }
 
-    // The engine can't check a typo on the null Boss at the script line, so the 1st read after Boss is there throws with it.
+    // A step doesn't read the game, so the 1st read after Boss is there throws with the typo.
     [Test]
     public void Read_AMemberTheClassDoesntHave_ThrowsWithTheMember()
     {

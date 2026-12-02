@@ -34,15 +34,14 @@ public sealed class MemberChainKeyTests
         Assert.That(item.ToString(), Is.EqualTo("World.Player.Items[1]"));
     }
 
-    // A key past long.MaxValue stays the number the script wrote, so the step fails with that number and not with an overflow.
+    // A key past long.MaxValue stays the number the script wrote, so the read fails with that number and not with an overflow.
     [Test]
-    public void Index_AUlongPastLongMaxValue_ThrowsWithTheNumber()
+    public void Index_AUlongPastLongMaxValue_FailsTheReadWithTheNumber()
     {
         dynamic items = Player().Items;
+        object item = items[ulong.MaxValue];
 
-        Assert.That(
-            () => _ = items[ulong.MaxValue],
-            Throws.InvalidOperationException.With.Message.EqualTo("World.Player.Items doesn't take [18446744073709551615]."));
+        Assert.That(((MemberChain)item).Read().UnwrapErr().Message, Is.EqualTo("World.Player.Items doesn't take [18446744073709551615]."));
     }
 
     // A null key doesn't have a type, so the message shows null.
@@ -78,13 +77,14 @@ public sealed class MemberChainKeyTests
         Assert.That(() => _ = stats[new IntPtr(0x10)], Throws.InvalidOperationException.With.Message.Contains("of type IntPtr."));
     }
 
-    // A bool is a key of the path, so the step gets it and the path fails with its own text.
+    // A bool is a key of the path, so the step gets it and the read fails with the text of the path.
     [Test]
     public void Index_ABoolKey_PassesItToThePath()
     {
         dynamic stats = Player().Stats;
+        object stat = stats[true];
 
-        Assert.That(() => _ = stats[true], Throws.InvalidOperationException.With.Message.EqualTo("World.Player.Stats doesn't take [true]."));
+        Assert.That(((MemberChain)stat).Read().UnwrapErr().Message, Is.EqualTo("World.Player.Stats doesn't take [true]."));
     }
 
     // The text escapes " and \ of a key, so the path shows 1 key per pair of brackets, also with other letters.
@@ -145,18 +145,20 @@ public sealed class MemberChainKeyTests
         }
     }
 
-    // A struct in the middle is a step too, so a script can watch 1 member of it.
+    // A struct in the middle is a step too, so a script can watch 1 member of it. A member the struct doesn't have fails the read.
     [Test]
-    public void Member_OfAStructInTheMiddle_ReturnsAChainOrThrowsWithTheStruct()
+    public void Member_OfAStructInTheMiddle_ReturnsAChainThatReadsTheMember()
     {
         dynamic chain = Player();
 
         object x = chain.Position.X;
+        object w = chain.Position.W;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(x.ToString(), Is.EqualTo("World.Player.Position.X"));
-            Assert.That(() => _ = chain.Position.W, Throws.InvalidOperationException.With.Message.EqualTo("Vector doesn't have a member W."));
+            Assert.That(((MemberChain)x).Read().Unwrap(), Is.EqualTo(1f));
+            Assert.That(((MemberChain)w).Read().UnwrapErr().Message, Is.EqualTo("Vector doesn't have a member W."));
         }
     }
 

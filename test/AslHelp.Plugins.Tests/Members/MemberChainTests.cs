@@ -1,6 +1,5 @@
 using AslHelp.Engines;
 using AslHelp.Engines.Errors;
-using AslHelp.Memory;
 using AslHelp.Memory.Watching;
 using AslHelp.Plugins.Members;
 using AslHelp.Plugins.Tests.Sample;
@@ -36,13 +35,21 @@ public sealed class MemberChainTests
         }
     }
 
-    // The path checks the step against the object that's there, so the script stops at the line with the reason of the path.
+    // A step doesn't read the game, so a misspelled member fails the 1st read with the reason of the path.
     [Test]
-    public void Member_AMisspelledMember_ThrowsWithTheTextOfTheStep()
+    public void Member_AMisspelledMember_FailsTheFirstRead()
     {
         dynamic root = new MemberChain(_world.Path);
+        object healt = root.Player.Healt;
 
-        Assert.That(() => _ = root.Player.Healt, Throws.InvalidOperationException.With.Message.EqualTo("Player doesn't have a member Healt."));
+        var watcher = CreateWatcher(healt, new ManualTicks());
+        _ = watcher.Current;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(watcher.Error?.Message, Is.EqualTo("Player doesn't have a member Healt."));
+            Assert.That(watcher.Error, Is.InstanceOf<MemberPathError>().With.Property(nameof(MemberPathError.IsShapeMismatch)).True);
+        }
     }
 
     // Boss is null at init {}, so the step can't check it yet and the chain still works.
@@ -103,7 +110,7 @@ public sealed class MemberChainTests
         Assert.That(watcher.Current, Is.EqualTo(2));
     }
 
-    // An object with a member called Count gives the member and not a count.
+    // An object with a member called Count reads the member and not a count.
     [Test]
     public void Count_AMemberCalledCount_WatchesTheMember()
     {
@@ -115,7 +122,7 @@ public sealed class MemberChainTests
         Assert.That(watcher.Current, Is.EqualTo(7));
     }
 
-    // Boss is null when the chain gets built, so both readings stay until a read works. A list then gives its count and an object its member.
+    // Boss is null when the chain gets built. The engine reads Count after a list as its count and after an object as its member.
     [Test]
     public void Count_OnAPathThatReadsLater_WatchesTheReadingThatFits()
     {
@@ -142,32 +149,14 @@ public sealed class MemberChainTests
         }
     }
 
-    // Health is a number, which has neither a member Count nor items, so the message comes from the member step.
+    // Health is a number, which has neither a member Count nor items, so the read fails with the member step.
     [Test]
-    public void Count_NeitherAMemberNorACollection_ThrowsWithTheMemberText()
+    public void Count_NeitherAMemberNorACollection_FailsTheReadWithTheMemberText()
     {
         dynamic player = Player();
+        object count = player.Health.Count;
 
-        Assert.That(() => _ = player.Health.Count, Throws.InvalidOperationException.With.Message.EqualTo("World.Player.Health doesn't take .Count."));
-    }
-
-    // The member Count doesn't fit, but the number of items fails for another reason, so the watcher and Read give that reason.
-    [Test]
-    public void Count_AMemberThatDoesntFitAndACountThatDoesntReadYet_GivesTheCountError()
-    {
-        FixedError memberError = new(true, "Boss doesn't have a member Count.");
-        FixedError countError = new(false, "Can't read the items of World.Boss.");
-        dynamic root = new MemberChain(new FixedPath(new FixedPath(memberError), new FixedPath(countError)));
-        object count = root.Count;
-
-        var watcher = CreateWatcher(count, new ManualTicks());
-        _ = watcher.Current;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(watcher.Error, Is.SameAs(countError));
-            Assert.That(((MemberChain)count).Read().UnwrapErr(), Is.SameAs(countError));
-        }
+        Assert.That(((MemberChain)count).Read().UnwrapErr().Message, Is.EqualTo("World.Player.Health doesn't take .Count."));
     }
 
     // A chain doesn't read on its own, so a script can't turn it into a value.
@@ -208,28 +197,24 @@ public sealed class MemberChainTests
         }
     }
 
-    // The plugin watcher logs Watcher.Error, so the watcher of the chain gives the error of the path.
+    // The plugin watcher logs Watcher.Error, so the watcher of the chain keeps the error of the path.
     [Test]
     public void CreateWatcher_AFailedRead_PassesTheErrorOn()
     {
         dynamic root = new MemberChain(_world.Path);
-        ManualTicks ticks = new();
-        var watcher = CreateWatcher(root.Boss.Health, ticks);
+        var watcher = CreateWatcher(root.Boss.Health, new ManualTicks());
         object? current = watcher.Current;
-        var throwing = CreateWatcher(root.Boss.Health, ticks);
-        throwing.FailAction = FailAction.Throw;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(current, Is.Null);
             Assert.That(watcher.Error?.Message, Is.EqualTo("Can't read World.Boss.Health: World.Boss is null."));
-            Assert.That(() => throwing.Current, Throws.InvalidOperationException.With.Message.Contains("World.Boss is null."));
         }
     }
 
-    private static Watcher<object?> CreateWatcher(object chain, ITickCounter ticks)
+    private static Watcher CreateWatcher(object chain, ITickCounter ticks)
     {
-        return ((IWatcherSource<object?>)chain).CreateWatcher(ticks);
+        return ((IWatcherSource)chain).CreateWatcher(ticks);
     }
 
     private dynamic Player()
@@ -243,82 +228,4 @@ public sealed class MemberChainTests
 file sealed class ManualTicks : ITickCounter
 {
     public long Value { get; set; }
-}
-
-// An unchecked path with 1 fixed result, whose member Count and number of items are the paths it gets.
-file sealed class FixedPath(
-    Result<object?> result,
-    IMemberPath? member = null,
-    IMemberPath? count = null) : IMemberPath
-{
-    public FixedPath(IMemberPath member, IMemberPath count)
-        : this(Result.Ok<object?>(null), member, count)
-    {
-    }
-
-    public FixedPath(ResultError error)
-        : this((Result<object?>)error)
-    {
-    }
-
-    public bool IsChecked => false;
-
-    public Result<IMemberPath> Count()
-    {
-        return Result.Ok(count!);
-    }
-
-    public Watcher<object?> CreateWatcher(ITickCounter ticks)
-    {
-        return new FixedWatcher(ticks, result);
-    }
-
-    Watcher IWatcherSource.CreateWatcher(ITickCounter ticks)
-    {
-        return CreateWatcher(ticks);
-    }
-
-    public Result<IMemberPath> Item(PathKey key)
-    {
-        throw new NotSupportedException();
-    }
-
-    public Result<IMemberPath> Member(string name)
-    {
-        return Result.Ok(member!);
-    }
-
-    public Result<object?> Read()
-    {
-        return result;
-    }
-
-    public Result<T> Read<T>()
-    {
-        throw new NotSupportedException();
-    }
-
-    public Result<IWatcherSource<T>> Value<T>()
-    {
-        throw new NotSupportedException();
-    }
-}
-
-file sealed class FixedWatcher(
-    ITickCounter ticks,
-    Result<object?> result) : Watcher<object?>(ticks)
-{
-    protected override Result<object?> Read()
-    {
-        return result;
-    }
-}
-
-file sealed record FixedError(
-    bool IsShape,
-    string Text) : MemberPathError
-{
-    public override bool IsShapeMismatch => IsShape;
-
-    public override string Message => Text;
 }

@@ -163,7 +163,7 @@ shutdown
 
 `vars.Log` writes a package and a class as their name. `vars.Log(klass.GetProperty("Hp"))` writes `IntProperty Hp @ 0x88 (4 bytes)` and `vars.Log(stats.Hp)` writes `GWorld.AuthorityGameMode.Stats.Hp`. A class written as a member of a package, like `package.Item`, only works for a name that isn't a member of the package itself (`Name`, `Address`, `GetClass`, `GetClasses`). Use `GetClass` for those.
 
-A chain doesn't read on its own. Register it as a watcher and read `current` or read it once with `Read`. Names match ignoring case, but the exact name wins. `Count` reads the member `Count` of an object or else the number of items of an array, set or map.
+A chain doesn't read on its own. Register it as a watcher and read `current` or read it once with `Read`. Names match ignoring case, but the exact name wins. `Count` after an array, set or map reads the number of its items. After an object it reads the member `Count`.
 
 | Value at the end | `current.x` |
 |---|---|
@@ -181,7 +181,7 @@ A chain doesn't read on its own. Register it as a watcher and read `current` or 
 
 A member in the middle can be an object or a struct, like `AuthorityGameMode` and `Stats` above.
 
-A misspelled member throws at its line in `init {}` with the class and the member, once the objects on the way are there. When an object on the way is still null, the chain works and its watcher logs the reason once, then `ok` when it reads. When the plugin couldn't check a member at its line, the 1st read that shows the typo logs it once as an error.
+A chain doesn't read the game while a script writes it, so a misspelled member shows up on the 1st read. Its watcher logs the class and the member once as an error and `Read` throws with them. When an object on the way is still null, the watcher logs the reason once, then `ok` when it reads.
 
 | Option | What it does |
 |---|---|
@@ -206,7 +206,7 @@ A misspelled member throws at its line in `init {}` with the class and the membe
 | `unreal attach: ok` | the plugin found the engine in the game |
 | `unreal attach: The 4.19.2 profile doesn't fit the game (...). ...` | the attach failed, once per reason |
 | `watcher hp: Can't read GWorld.AuthorityGameMode.Stats.Hp: GWorld.AuthorityGameMode is null.` | a watcher of a chain can't read. The plugin checks the latest read on each update and logs each reason once. |
-| `watcher hp: GameMode doesn't have a member Hpp.` | error when the 1st read shows a typo that the line couldn't check |
+| `watcher hp: GameMode doesn't have a member Hpp.` | error when the 1st read shows a typo |
 | `watcher hp: ok` | it reads again |
 
 Use a `switch` on the version when another build of the game needs other chains:

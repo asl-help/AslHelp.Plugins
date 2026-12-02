@@ -42,7 +42,7 @@ internal sealed class SampleObject(
     /// <summary>
     ///     Gets the path that starts at the object.
     /// </summary>
-    public IMemberPath Path => new SamplePath(this, [], true);
+    public IMemberPath Path => new SamplePath(this, []);
 
     /// <summary>
     ///     Creates a world of the made-up engine with a player and a boss that isn't there yet.
@@ -68,19 +68,20 @@ internal sealed class SampleObject(
 
 file sealed class SamplePath(
     SampleObject root,
-    SampleStep[] steps,
-    bool isChecked) : IMemberPath
+    SampleStep[] steps) : IMemberPath
 {
-    public bool IsChecked => isChecked;
+    private const string CountName = "Count";
 
-    public Result<IMemberPath> Count()
-    {
-        return Step(new CountStep());
-    }
+    public IMemberPath Count => new SamplePath(root, [.. steps, new CountStep()]);
 
     public Watcher<object?> CreateWatcher(ITickCounter ticks)
     {
         return new SampleWatcher<object?>(ticks, this);
+    }
+
+    public Watcher<T> CreateWatcher<T>(ITickCounter ticks)
+    {
+        return new SampleWatcher<T>(ticks, this);
     }
 
     Watcher IWatcherSource.CreateWatcher(ITickCounter ticks)
@@ -88,52 +89,20 @@ file sealed class SamplePath(
         return CreateWatcher(ticks);
     }
 
-    public Result<IMemberPath> Item(PathKey key)
+    public IMemberPath Item(PathKey key)
     {
-        return Step(new ItemStep(key));
+        return new SamplePath(root, [.. steps, new ItemStep(key)]);
     }
 
-    public Result<IMemberPath> Member(string name)
+    public IMemberPath Member(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return Step(new MemberStep(name));
+        return new SamplePath(root, [.. steps, new MemberStep(name)]);
     }
 
     public Result<object?> Read()
     {
-        return Read(out _);
-    }
-
-    public Result<T> Read<T>()
-    {
-        if (!Read(out _).TryUnwrap(out object? value, out var error))
-        {
-            return error;
-        }
-
-        return value is T typed ? typed : new WrongTypeError(this, typeof(T).Name);
-    }
-
-    public override string ToString()
-    {
-        return root.Name + string.Concat<SampleStep>(steps);
-    }
-
-    public Result<IWatcherSource<T>> Value<T>()
-    {
-        if (Read(out _).TryUnwrap(out object? value) && value is not T)
-        {
-            return new WrongTypeError(this, typeof(T).Name);
-        }
-
-        return Result.Ok<IWatcherSource<T>>(new SampleSource<T>(this));
-    }
-
-    // Read the value at the end. fits is false when the path doesn't fit the members it reads, so a step fails at once.
-    private Result<object?> Read(out bool fits)
-    {
-        fits = true;
         object? current = root;
 
         for (int i = 0; i < steps.Length; i++)
@@ -148,8 +117,6 @@ file sealed class SamplePath(
                 {
                     if (!TryGetMember(obj, member.Name, out current))
                     {
-                        fits = false;
-
                         return new MissingMemberError(obj.ClassName, member.Name);
                     }
 
@@ -159,16 +126,20 @@ file sealed class SamplePath(
                 {
                     if (!value.TryGetValue(member.Name, out current))
                     {
-                        fits = false;
-
                         return new MissingMemberError(value.TypeName, member.Name);
                     }
 
                     break;
                 }
+                // Read a Count member after a collection as the number of its items, like the engines do.
+                case (MemberStep member, ICollection collection) when string.Equals(member.Name, CountName, StringComparison.OrdinalIgnoreCase):
+                {
+                    current = collection.Count;
+                    break;
+                }
                 case (ItemStep { Key.Value: long index }, List<object?> list):
                 {
-                    if (index >= list.Count)
+                    if (index < 0 || index >= list.Count)
                     {
                         return new MissingItemError(Start(i), steps[i]);
                     }
@@ -192,14 +163,27 @@ file sealed class SamplePath(
                 }
                 default:
                 {
-                    fits = false;
-
                     return new MismatchError(Start(i), steps[i]);
                 }
             }
         }
 
         return Result.Ok(current);
+    }
+
+    public Result<T> Read<T>()
+    {
+        if (!Read().TryUnwrap(out object? value, out var error))
+        {
+            return error;
+        }
+
+        return value is T typed ? typed : new WrongTypeError(this, typeof(T).Name);
+    }
+
+    public override string ToString()
+    {
+        return root.Name + string.Concat<SampleStep>(steps);
     }
 
     private static bool TryGetMember(SampleObject obj, string name, out object? member)
@@ -226,30 +210,7 @@ file sealed class SamplePath(
         var start = new SampleStep[stepCount];
         Array.Copy(steps, start, stepCount);
 
-        return new SamplePath(root, start, true);
-    }
-
-    // Check the step when the path reads to its end or doesn't fit. Any other failure leaves the step unchecked, like a null object.
-    private Result<IMemberPath> Step(SampleStep step)
-    {
-        SamplePath reading = new(root, [.. steps, step], true);
-        bool read = !reading.Read(out bool fits).TryUnwrapErr(out var error);
-
-        return !fits ? error! : Result.Ok<IMemberPath>(new SamplePath(root, [.. steps, step], read));
-    }
-}
-
-file sealed class SampleSource<T>(
-    SamplePath path) : IWatcherSource<T>
-{
-    public Watcher<T> CreateWatcher(ITickCounter ticks)
-    {
-        return new SampleWatcher<T>(ticks, path);
-    }
-
-    Watcher IWatcherSource.CreateWatcher(ITickCounter ticks)
-    {
-        return CreateWatcher(ticks);
+        return new SamplePath(root, start);
     }
 }
 

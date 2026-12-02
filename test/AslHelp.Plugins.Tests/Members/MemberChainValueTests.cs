@@ -58,7 +58,7 @@ public sealed class MemberChainValueTests
         }
     }
 
-    // Boss turns into an object without a member Count, so neither reading works and the watcher gives the error of the member step.
+    // Boss turns into an object without a member Count, so the watcher keeps the error of the member step.
     [Test]
     public void Count_OnAPathThatReadsLaterAsAnObjectWithoutCount_GivesTheMemberError()
     {
@@ -74,29 +74,6 @@ public sealed class MemberChainValueTests
         {
             Assert.That(current, Is.Null);
             Assert.That(watcher.Error?.Message, Is.EqualTo("Boss doesn't have a member Count."));
-        }
-    }
-
-    // The watcher keeps the 1st reading that works, so a list that later turns into an object fails instead of reading its member.
-    [Test]
-    public void Count_AfterTheCountReadingWorked_KeepsIt()
-    {
-        dynamic root = new MemberChain(_world.Path);
-        var watcher = CreateWatcher(root.Boss.Count);
-        _world.Members["Boss"] = new List<object?> { 1, 2 };
-        object? listCount = watcher.Current;
-
-        SampleObject boss = new("Boss", "Boss");
-        boss.Members["Count"] = 9;
-        _world.Members["Boss"] = boss;
-        _ticks.Value++;
-        object? afterChange = watcher.Current;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(listCount, Is.EqualTo(2));
-            Assert.That(afterChange, Is.Null);
-            Assert.That(watcher.Error?.Message, Is.EqualTo("World.Boss doesn't take .Count."));
         }
     }
 
@@ -393,9 +370,9 @@ public sealed class MemberChainValueTests
         Assert.That(watcher.ToString(), Is.EqualTo("World.Player.Stats[\"two\"]"));
     }
 
-    private Watcher<object?> CreateWatcher(object chain)
+    private Watcher CreateWatcher(object chain)
     {
-        return ((IWatcherSource<object?>)chain).CreateWatcher(_ticks);
+        return ((IWatcherSource)chain).CreateWatcher(_ticks);
     }
 
     private PluginWatcher Watch(object chain)

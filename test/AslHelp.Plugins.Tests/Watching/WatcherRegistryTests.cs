@@ -415,7 +415,7 @@ public sealed class WatcherRegistryTests
     [Test]
     public void MapTo_APathOfAStructWithoutAChain_WritesMembersByName()
     {
-        var path = SampleObject.CreateWorld().Path.Member("Player").Unwrap().Member("Position").Unwrap();
+        var path = SampleObject.CreateWorld().Path.Member("Player").Member("Position");
         dynamic current = new ExpandoObject();
 
         _plugin!.Watchers["pos"] = path;
