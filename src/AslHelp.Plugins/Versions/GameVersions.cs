@@ -13,51 +13,18 @@ namespace AslHelp.Plugins.Versions;
 /// </summary>
 internal sealed class GameVersions
 {
-    private const int Sha256HexDigits = 64;
-
     private readonly List<VersionOptions> _versions;
 
     private string? _detected;
     private bool _loggedNone;
 
-    private GameVersions(List<VersionOptions> versions)
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="GameVersions"/> class.
+    /// </summary>
+    /// <param name="versions">The versions in the order of the option.</param>
+    public GameVersions(List<VersionOptions> versions)
     {
         _versions = versions;
-    }
-
-    /// <summary>
-    ///     Creates the versions of the <c>versions</c> option.
-    /// </summary>
-    /// <remarks>
-    ///     Checks the entries here, because the options check of Shared doesn't check the rules of an entry in a list.
-    /// </remarks>
-    /// <param name="versions">The versions in the order of the option.</param>
-    /// <returns>
-    ///     The versions or a failure when a version doesn't have a name, doesn't set a hash or a memory size or its hash
-    ///     isn't 64 hex digits.
-    /// </returns>
-    public static Result<GameVersions> Create(List<VersionOptions> versions)
-    {
-        for (int i = 0; i < versions.Count; i++)
-        {
-            // Read a JSON null as an empty version, like an empty object.
-            if (versions[i] is not { Version: { Length: > 0 } name } version)
-            {
-                return VersionError.NoName(i + 1);
-            }
-
-            if (version is { Hash: null, MemorySize: null })
-            {
-                return VersionError.NoHashOrMemorySize(name);
-            }
-
-            if (version.Hash is { } hash && !IsSha256(hash))
-            {
-                return VersionError.HashInvalid(name, hash);
-            }
-        }
-
-        return new GameVersions(versions);
     }
 
     /// <summary>
@@ -129,24 +96,6 @@ internal sealed class GameVersions
     {
         _detected = null;
         _loggedNone = false;
-    }
-
-    private static bool IsSha256(string hash)
-    {
-        if (hash.Length != Sha256HexDigits)
-        {
-            return false;
-        }
-
-        foreach (char c in hash)
-        {
-            if (!Uri.IsHexDigit(c))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private static Result<bool> Matches(VersionOptions version, PluginMemory memory)

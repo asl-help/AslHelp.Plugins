@@ -93,23 +93,11 @@
   <data name="OptionsDefaultsSource" xml:space="preserve">
     <value>the default options</value>
   </data>
-  <data name="OptionsDefaultsSubject" xml:space="preserve">
-    <value>The defaults</value>
-  </data>
   <data name="OptionsFileNotFound" xml:space="preserve">
     <value>Can't find the options file {0}.</value>
   </data>
-  <data name="OptionsFileSubject" xml:space="preserve">
-    <value>The file</value>
-  </data>
   <data name="OptionsInvalid" xml:space="preserve">
     <value>Can't read options from {0}. {1}</value>
-  </data>
-  <data name="OptionsKeyTaken" xml:space="preserve">
-    <value>{1} has the option {0}, which {2} already has.</value>
-  </data>
-  <data name="OptionsNotAnObject" xml:space="preserve">
-    <value>Can't read options from {0}. The options have to be 1 JSON object.</value>
   </data>
   <data name="OptionsNotOptions" xml:space="preserve">
     <value>Initialize() takes the path of an options file or an object with options, not {0}.</value>
@@ -117,17 +105,8 @@
   <data name="OptionsObjectSource" xml:space="preserve">
     <value>the Initialize() object</value>
   </data>
-  <data name="OptionsObjectSubject" xml:space="preserve">
-    <value>The object</value>
-  </data>
-  <data name="OptionsSchemaConflict" xml:space="preserve">
-    <value>Can't merge the schema key {0} of {1}. An earlier part writes a different value.</value>
-  </data>
   <data name="OptionsSchemaTitle" xml:space="preserve">
     <value>Plugin options</value>
-  </data>
-  <data name="OptionsUnknownKey" xml:space="preserve">
-    <value>Unknown option {1} in {0}. Use 1 of {2}.</value>
   </data>
   <data name="PointerTypeUnsupported" xml:space="preserve">
     <value>Can't read, write or watch an {0}. Its size depends on the game, so read it with Memory.ReadPointer.</value>
@@ -162,17 +141,8 @@
   <data name="StringTypeInvalid" xml:space="preserve">
     <value>Unknown ReadStringType {0}. Use AutoDetect, ASCII, UTF8 or UTF16.</value>
   </data>
-  <data name="VersionHashInvalid" xml:space="preserve">
-    <value>Version {0} needs a SHA256 hash with 64 hex digits, not {1}.</value>
-  </data>
   <data name="VersionNoEntries" xml:space="preserve">
     <value>Can't detect the version. The versions option is empty.</value>
-  </data>
-  <data name="VersionNoHashOrMemorySize" xml:space="preserve">
-    <value>Version {0} needs a hash or a memorySize.</value>
-  </data>
-  <data name="VersionNoName" xml:space="preserve">
-    <value>Entry {0} of the versions option needs a version.</value>
   </data>
   <data name="WatcherNotFound" xml:space="preserve">
     <value>Can't find a watcher called {0}. Register it in init {{}} first.</value>

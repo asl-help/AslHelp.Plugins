@@ -1,6 +1,4 @@
-using AslHelp.Options.Binding;
 using System;
-using System.Text.Json;
 
 namespace AslHelp.Plugins.Options;
 
@@ -11,7 +9,7 @@ namespace AslHelp.Plugins.Options;
 ///     An engine plugin gets it from <c>AddOptions</c> in its constructor and reads <see cref="Value"/> after
 ///     <c>Initialize</c>. The options file and the options object of a script set every part through 1 flat object.
 /// </remarks>
-/// <typeparam name="TOptions">The options type, marked <c>[Options]</c>. Its root keys can't be keys of another part.</typeparam>
+/// <typeparam name="TOptions">The options type. Its root keys can't be keys of another part.</typeparam>
 public sealed class OptionsPart<TOptions> : IOptionsPart
     where TOptions : class, new()
 {
@@ -35,14 +33,6 @@ public sealed class OptionsPart<TOptions> : IOptionsPart
     }
 
     Type IOptionsPart.OptionsType => typeof(TOptions);
-
-    object IOptionsPart.Bind(JsonElement root, string subject, string[] otherKeys)
-    {
-        var options = OptionsBinder.Deserialize<TOptions>(root, otherKeys) ?? new();
-        OptionsValidator.ValidateValues(options, subject);
-
-        return options;
-    }
 
     void IOptionsPart.Commit(object options)
     {

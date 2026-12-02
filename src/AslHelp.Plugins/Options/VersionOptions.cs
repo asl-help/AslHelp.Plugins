@@ -1,7 +1,6 @@
 using AslHelp.Options;
-using System;
 using System.ComponentModel;
-using System.Text.Json;
+using System.ComponentModel.DataAnnotations;
 
 namespace AslHelp.Plugins.Options;
 
@@ -11,13 +10,14 @@ namespace AslHelp.Plugins.Options;
 /// <remarks>
 ///     A version matches when the hash and the memory size it sets match its module.
 /// </remarks>
-[Options]
+[RequiredAnyOf("hash", "memorySize")]
 internal sealed class VersionOptions
 {
     /// <summary>
     ///     Gets or sets the SHA256 hash of the module file as 64 hex digits.
     /// </summary>
     [Description("The SHA256 hash of the module file as 64 hex digits.")]
+    [RegularExpression("[0-9a-fA-F]{64}")]
     public string? Hash { get; set; }
 
     /// <summary>
@@ -36,32 +36,6 @@ internal sealed class VersionOptions
     ///     Gets or sets the name of the version. 2 entries can have the same name, like the Steam and the GOG build of 1 version.
     /// </summary>
     [Description("The name of the version. 2 entries can have the same name, like the Steam and the GOG build of 1 version.")]
-    public string Version { get; set; } = "";
-
-    /// <summary>
-    ///     Writes the rules that a version has a name and sets a hash or a memory size into its schema.
-    /// </summary>
-    /// <param name="writer">The writer of the schema object.</param>
-    public static void WriteRules(Utf8JsonWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-
-        writer.WriteStartArray("required");
-        writer.WriteStringValue("version");
-        writer.WriteEndArray();
-
-        writer.WriteStartArray("anyOf");
-        WriteRequired(writer, "hash");
-        WriteRequired(writer, "memorySize");
-        writer.WriteEndArray();
-    }
-
-    private static void WriteRequired(Utf8JsonWriter writer, string key)
-    {
-        writer.WriteStartObject();
-        writer.WriteStartArray("required");
-        writer.WriteStringValue(key);
-        writer.WriteEndArray();
-        writer.WriteEndObject();
-    }
+    [Required]
+    public string Version { get; set; } = null!;
 }

@@ -45,6 +45,7 @@
       M:System.ArgumentOutOfRangeException.ThrowIfNegative``1(;
       M:System.Convert.ToHexStringLower(System.Byte[]);
       M:System.Convert.ToHexStringLower(System.Byte[],System.Int32,System.Int32);
+      T:System.Diagnostics.CodeAnalysis.AllowNullAttribute;
       T:System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute;
       T:System.Diagnostics.CodeAnalysis.NotNullAttribute;
       T:System.Diagnostics.CodeAnalysis.NotNullWhenAttribute;

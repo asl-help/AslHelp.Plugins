@@ -7,189 +7,341 @@
       "type": "string"
     },
     "gameName": {
-      "type": [
-        "string",
-        "null"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
       ],
       "description": "The name of the game in the log lines and the default log file name. The default is the name of the script file."
     },
     "logFiles": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "linesToErase": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string",
-                "pattern": "^0x[a-fA-F0-9]+$"
-              }
-            ],
-            "description": "The number of lines to erase from the start of the file when it grows past maxLines."
-          },
-          "logLevel": {
-            "type": "string",
-            "enum": [
-              "trace",
-              "debug",
-              "information",
-              "warning",
-              "error",
-              "off",
-              "trce",
-              "dbug",
-              "info",
-              "warn",
-              "fail"
-            ],
-            "description": "The lowest level of a line in the file. The default is the logLevel of the plugin. A spelling matches ignoring case."
-          },
-          "maxLines": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string",
-                "pattern": "^0x[a-fA-F0-9]+$"
-              }
-            ],
-            "description": "The number of lines the file can have before the oldest lines get erased."
-          },
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The path of the file, relative to the script. The default is the game name with .log."
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LogFileOptions"
           }
         },
-        "additionalProperties": false,
-        "patternProperties": {
-          "^[^:]+(:[^:]+)+$": true
+        {
+          "type": "null"
         }
-      },
+      ],
       "description": "The log files to open, in the folder of the script."
     },
     "logLevel": {
-      "type": "string",
-      "enum": [
-        "trace",
-        "debug",
-        "information",
-        "warning",
-        "error",
-        "off",
-        "trce",
-        "dbug",
-        "info",
-        "warn",
-        "fail"
+      "anyOf": [
+        {
+          "enum": [
+            "trace",
+            "debug",
+            "information",
+            "warning",
+            "error",
+            "off"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:[tT][rR][aA][cC][eE]|[dD][eE][bB][uU][gG]|[iI][nN][fF][oO][rR][mM][aA][tT][iI][oO][nN]|[wW][aA][rR][nN][iI][nN][gG]|[eE][rR][rR][oO][rR]|[oO][fF][fF])$"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "description": "The lowest level of a log line that reaches the LiveSplit log. A spelling matches ignoring case."
+      "description": "The lowest level of a log line that reaches the LiveSplit log. The default is information."
     },
     "settings": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "children": {
-            "type": "object",
-            "additionalProperties": {
-              "$ref": "#/properties/settings/additionalProperties"
-            },
-            "description": "The settings under this one, by id."
-          },
-          "enabled": {
-            "type": "boolean",
-            "description": "Whether the check box starts checked."
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The text next to the check box. The default is the id."
-          },
-          "toolTip": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The text shown on hover."
-          }
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Dictionary"
         },
-        "additionalProperties": false,
-        "patternProperties": {
-          "^[^:]+(:[^:]+)+$": true
+        {
+          "type": "null"
         }
-      },
+      ],
       "description": "The settings to add, by id."
     },
     "versions": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "hash": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The SHA256 hash of the module file as 64 hex digits."
-          },
-          "memorySize": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string",
-                "pattern": "^0x[a-fA-F0-9]+$"
-              }
-            ],
-            "description": "The size of the module in memory, like ModuleMemorySize in LiveSplit."
-          },
-          "module": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The name of the module to check. The default is the main module."
-          },
-          "version": {
-            "type": "string",
-            "description": "The name of the version. 2 entries can have the same name, like the Steam and the GOG build of 1 version."
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VersionOptions"
           }
         },
-        "additionalProperties": false,
-        "patternProperties": {
-          "^[^:]+(:[^:]+)+$": true
-        },
-        "required": [
-          "version"
-        ],
-        "anyOf": [
-          {
-            "required": [
-              "hash"
-            ]
-          },
-          {
-            "required": [
-              "memorySize"
-            ]
-          }
-        ]
-      },
+        {
+          "type": "null"
+        }
+      ],
       "description": "The game versions to detect, in order. The 1st version that matches wins."
     }
   },
-  "additionalProperties": false,
   "patternProperties": {
-    "^[^:]+(:[^:]+)+$": true
+    "^settings:[\\s\\S]+$": {
+      "$ref": "#/$defs/SettingOptions"
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "settings"
+        ]
+      },
+      "then": {
+        "propertyNames": {
+          "not": {
+            "pattern": "^settings:"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "LogFileOptions": {
+      "type": "object",
+      "properties": {
+        "linesToErase": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            {
+              "type": "string",
+              "pattern": "^-?0x[0-9a-fA-F]+$"
+            }
+          ],
+          "description": "The number of lines to erase from the start of the file when it grows past maxLines.",
+          "default": 512
+        },
+        "logLevel": {
+          "anyOf": [
+            {
+              "enum": [
+                "trace",
+                "debug",
+                "information",
+                "warning",
+                "error",
+                "off"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[tT][rR][aA][cC][eE]|[dD][eE][bB][uU][gG]|[iI][nN][fF][oO][rR][mM][aA][tT][iI][oO][nN]|[wW][aA][rR][nN][iI][nN][gG]|[eE][rR][rR][oO][rR]|[oO][fF][fF])$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The lowest level of a line in the file. The default is the logLevel of the plugin."
+        },
+        "maxLines": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            {
+              "type": "string",
+              "pattern": "^-?0x[0-9a-fA-F]+$"
+            }
+          ],
+          "description": "The number of lines the file can have before the oldest lines get erased.",
+          "default": 4096
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The path of the file, relative to the script. The default is the game name with .log."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Dictionary": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/SettingOptions"
+      }
+    },
+    "SettingOptions": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dictionary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The settings under this one, by id."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the check box starts checked.",
+          "default": true
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The text next to the check box. The default is the id."
+        },
+        "toolTip": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The text shown on hover."
+        }
+      },
+      "patternProperties": {
+        "^children:[\\s\\S]+$": {
+          "$ref": "#/$defs/SettingOptions"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "children"
+            ]
+          },
+          "then": {
+            "propertyNames": {
+              "not": {
+                "pattern": "^children:"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "VersionOptions": {
+      "type": "object",
+      "properties": {
+        "hash": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "pattern": "^(?:[0-9a-fA-F]{64})$"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The SHA256 hash of the module file as 64 hex digits."
+        },
+        "memorySize": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            {
+              "type": "string",
+              "pattern": "^-?0x[0-9a-fA-F]+$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The size of the module in memory, like ModuleMemorySize in LiveSplit."
+        },
+        "module": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the module to check. The default is the main module."
+        },
+        "version": {
+          "allOf": [
+            {
+              "type": "string"
+            },
+            {
+              "not": {
+                "type": "null"
+              }
+            },
+            {
+              "pattern": "[^\\t-\\r ]"
+            }
+          ],
+          "description": "The name of the version. 2 entries can have the same name, like the Steam and the GOG build of 1 version."
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "hash"
+              ],
+              "properties": {
+                "hash": {
+                  "not": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "required": [
+                "memorySize"
+              ],
+              "properties": {
+                "memorySize": {
+                  "not": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
   }
 }

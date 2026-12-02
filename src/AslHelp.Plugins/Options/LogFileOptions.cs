@@ -1,5 +1,4 @@
 using AslHelp.Logging;
-using AslHelp.Options;
 using System.ComponentModel;
 
 namespace AslHelp.Plugins.Options;
@@ -7,7 +6,6 @@ namespace AslHelp.Plugins.Options;
 /// <summary>
 ///     Represents 1 log file of the <c>logFiles</c> option.
 /// </summary>
-[Options]
 internal sealed class LogFileOptions
 {
     /// <summary>
@@ -19,9 +17,8 @@ internal sealed class LogFileOptions
     /// <summary>
     ///     Gets or sets the lowest level of a line in the file or <see langword="null"/> for the <c>logLevel</c> of the plugin.
     /// </summary>
-    [Choice(typeof(LogLevel))]
     [Description("The lowest level of a line in the file. The default is the logLevel of the plugin.")]
-    public string? LogLevel { get; set; }
+    public LogLevel? LogLevel { get; set; }
 
     /// <summary>
     ///     Gets or sets the number of lines the file can have before the oldest lines get erased.

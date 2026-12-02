@@ -1,4 +1,3 @@
-using AslHelp.Options;
 using AslHelp.Plugins.Options;
 using AslHelp.Plugins.Settings;
 using NUnit.Framework;
@@ -104,7 +103,7 @@ public sealed class PluginBaseOptionsTests
             Throws.InvalidOperationException.With.Message.Contains(Path.Combine(_folder, "missing.jsonc")));
     }
 
-    // A parse error keeps the position of the parser and doesn't set anything on vars.
+    // A parse error has the line and the column of the file and doesn't set anything on vars.
     [Test]
     public void Initialize_WithBrokenJson_ThrowsWithTheFileAndTheLine()
     {
@@ -115,7 +114,7 @@ public sealed class PluginBaseOptionsTests
         {
             Assert.That(
                 () => plugin.Initialize(path),
-                Throws.InvalidOperationException.With.Message.Contains(path).And.Message.Contains("LineNumber: 0"));
+                Throws.InvalidOperationException.With.Message.Contains(path + "(1,"));
             Assert.That(_host.Vars, Is.Empty);
         }
     }
@@ -129,7 +128,7 @@ public sealed class PluginBaseOptionsTests
 
         Assert.That(
             () => plugin.Initialize(path),
-            Throws.InvalidOperationException.With.Message.Contains(path).And.Message.Contains("JSON object"));
+            Throws.InvalidOperationException.With.Message.Contains(path).And.Message.Contains("must be an object"));
     }
 
     // A typo fails instead of binding to nothing and the message lists the keys of every part.
@@ -141,29 +140,28 @@ public sealed class PluginBaseOptionsTests
 
         Assert.That(
             () => plugin.Initialize(path),
-            Throws.InvalidOperationException.With.Message.Contains("gameNam ")
+            Throws.InvalidOperationException.With.Message.Contains("'gameNam' isn't an option")
                 .And.Message.Contains("gameName, logFiles, logLevel, settings, versions, engineBackend, engineVersion"));
     }
 
-    // Shared checks the keys of nested objects and its message reaches the script.
+    // The reader checks the keys of nested objects and its message reaches the script.
     [Test]
     public void Initialize_WithAnUnknownNestedKey_ThrowsWithTheKey()
     {
         string path = WriteOptions("""{ "settings": { "boss": { "lable": "Boss" } } }""");
         FakePlugin plugin = new(_host);
 
-        Assert.That(() => plugin.Initialize(path), Throws.InvalidOperationException.With.Message.Contains("'lable'"));
+        Assert.That(() => plugin.Initialize(path), Throws.InvalidOperationException.With.Message.Contains("'settings.boss.lable'"));
     }
 
-    // A colon key sets 1 nested option and merges with the objects that a file spells out.
+    // A colon key sets 1 nested option without the objects around it.
     [Test]
     public void Initialize_WithColonKeys_SetsTheNestedOptions()
     {
         string path = WriteOptions("""
             {
-                "settings": { "splits": { "label": "Splits" } },
+                "settings:splits": { "label": "Splits", "children": { "mini": { } } },
                 "settings:boss": { "label": "Boss" },
-                "settings:splits:children:mini": null,
             }
             """);
         FakePlugin plugin = new(_host);
@@ -176,6 +174,18 @@ public sealed class PluginBaseOptionsTests
             new Setting("mini", "mini", "splits", true, null),
             new Setting("boss", "Boss", null, true, null),
         ]));
+    }
+
+    // An object that a file spells out and also sets through a colon key is a mistake, so the file fails with both.
+    [Test]
+    public void Initialize_WithAnObjectAndAColonKeyIntoIt_ThrowsWithBoth()
+    {
+        string path = WriteOptions("""{ "settings": { "splits": { } }, "settings:boss": { } }""");
+        FakePlugin plugin = new(_host);
+
+        Assert.That(
+            () => plugin.Initialize(path),
+            Throws.InvalidOperationException.With.Message.Contains("'settings'").And.Message.Contains("'settings:boss'"));
     }
 
     // A value set in 2 places is a mistake, so the file fails instead of picking 1.
@@ -199,14 +209,14 @@ public sealed class PluginBaseOptionsTests
 
         Assert.That(
             () => plugin.Initialize(path),
-            Throws.InvalidOperationException.With.Message.Contains("'loud'").And.Message.Contains("\"debug\""));
+            Throws.InvalidOperationException.With.Message.Contains("\"loud\"").And.Message.Contains("debug"));
     }
 
-    // dbug is the alias of debug in Shared, so a script line passes with either and a warning level hides it.
-    [TestCase("dbug", true)]
+    // A level matches in any letter case, so a script line passes with debug and a warning level hides it.
     [TestCase("debug", true)]
-    [TestCase("warn", false)]
-    public void Initialize_WithALevelAlias_FiltersLikeTheFullName(string level, bool written)
+    [TestCase("Debug", true)]
+    [TestCase("warning", false)]
+    public void Initialize_WithALevelInAnyCase_FiltersLikeTheLevel(string level, bool written)
     {
         FakePlugin plugin = new(_host);
 
@@ -258,7 +268,7 @@ public sealed class PluginBaseOptionsTests
 
         Assert.That(
             () => plugin.Initialize(new { gameNam = "Live" }),
-            Throws.InvalidOperationException.With.Message.Contains("gameNam "));
+            Throws.InvalidOperationException.With.Message.Contains("'gameNam'"));
     }
 
     // A lambda cast to a delegate binds to Initialize(object), which doesn't take one.
@@ -286,7 +296,7 @@ public sealed class PluginBaseOptionsTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(plugin.EngineOptions.Value.EngineVersion, Is.EqualTo("4.27"));
-            Assert.That(plugin.EngineOptions.Value.EngineBackend, Is.EqualTo("managed"));
+            Assert.That(plugin.EngineOptions.Value.EngineBackend, Is.EqualTo(FakeBackend.Managed));
             Assert.That(_trace!.Texts, Does.Contain("[info] [Live] hp: 5"));
         }
     }
@@ -300,7 +310,7 @@ public sealed class PluginBaseOptionsTests
 
         Assert.That(
             () => plugin.Initialize(path),
-            Throws.InvalidOperationException.With.Message.Contains("'engineBackend'").And.Message.Contains("'fast'"));
+            Throws.InvalidOperationException.With.Message.Contains("'engineBackend'").And.Message.Contains("\"fast\""));
     }
 
     // An engine reads its options only after Initialize bound them.
@@ -312,13 +322,21 @@ public sealed class PluginBaseOptionsTests
         Assert.That(() => plugin.EngineOptions.Value, Throws.InvalidOperationException.With.Message.Contains("Initialize()"));
     }
 
-    // 2 parts with the same key would split 1 option in 2.
+    // 2 parts with the same key would split 1 option in 2, so the read and the schema fail with the key and the type.
     [Test]
-    public void AddOptions_WithAKeyOfAnotherPart_ThrowsWithTheKey()
+    public void Initialize_APartWithAKeyOfAnotherPart_ThrowsWithTheKey()
     {
-        Assert.That(
-            () => new ClashingPlugin(_host),
-            Throws.InvalidOperationException.With.Message.Contains("gameName").And.Message.Contains(nameof(ClashingOptions)));
+        ClashingPlugin plugin = new(_host);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                () => plugin.Initialize(),
+                Throws.InvalidOperationException.With.Message.Contains("gameName").And.Message.Contains(nameof(ClashingOptions)));
+            Assert.That(
+                () => plugin.RenderOptionsSchema(),
+                Throws.InvalidOperationException.With.Message.Contains("gameName").And.Message.Contains(nameof(ClashingOptions)));
+        }
     }
 
     // A failed bind doesn't count, so the next Initialize still works and nothing opened a file.
@@ -345,30 +363,29 @@ public sealed class PluginBaseOptionsTests
         Assert.That(() => plugin.Initialize(path), Throws.InvalidOperationException.With.Message.Contains(path));
     }
 
-    // A null setting reads like an empty object, so it gets the defaults.
-    [TestCase("""{ "settings": { "boss": null } }""", null)]
-    [TestCase("""{ "settings": { "splits": { "children": { "boss": null } } } }""", "splits")]
-    public void Initialize_WithANullSetting_AddsItWithTheDefaults(string text, string? parent)
+    // An item of a dictionary or a list can't be null, so a null setting fails with its path.
+    [TestCase("""{ "settings": { "boss": null } }""", "'settings.boss' can't be null.")]
+    [TestCase("""{ "settings": { "splits": { "children": { "boss": null } } } }""", "'settings.splits.children.boss' can't be null.")]
+    public void Initialize_WithANullSetting_ThrowsWithThePath(string text, string message)
     {
         string path = WriteOptions(text);
         FakePlugin plugin = new(_host);
 
-        plugin.Initialize(path);
-
-        Assert.That(_host.Settings.Last(), Is.EqualTo(new Setting("boss", "boss", parent, true, null)));
+        Assert.That(() => plugin.Initialize(path), Throws.InvalidOperationException.With.Message.Contains(message));
     }
 
-    // A null log file reads like an empty object, so it opens the default file.
+    // An item of a list can't be null, so a null log file fails with its path and doesn't open a file.
     [Test]
-    public void Initialize_WithANullLogFile_OpensTheDefaultFile()
+    public void Initialize_WithANullLogFile_ThrowsWithThePath()
     {
         string path = WriteOptions("""{ "logFiles": [ null ] }""");
         FakePlugin plugin = new(_host);
 
-        plugin.Initialize(path);
-        plugin.Shutdown();
-
-        Assert.That(File.Exists(Path.Combine(_folder, "Game.log")), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(() => plugin.Initialize(path), Throws.InvalidOperationException.With.Message.Contains("'logFiles[0]' can't be null."));
+            Assert.That(File.Exists(Path.Combine(_folder, "Game.log")), Is.False);
+        }
     }
 
     // A null list or level reads like a missing key.
@@ -465,7 +482,7 @@ public sealed class PluginBaseOptionsTests
 
     // A version without a hash or a memory size would match every game, so Initialize fails before it changes vars.
     [Test]
-    public void Initialize_VersionWithoutHashOrMemorySize_ThrowsWithTheName()
+    public void Initialize_VersionWithoutHashOrMemorySize_ThrowsWithTheEntry()
     {
         string path = WriteOptions("""{ "versions": [ { "version": "1.0" } ] }""");
         FakePlugin plugin = new(_host);
@@ -474,36 +491,32 @@ public sealed class PluginBaseOptionsTests
         {
             Assert.That(
                 () => plugin.Initialize(path),
-                Throws.InvalidOperationException.With.Message.EqualTo("Version 1.0 needs a hash or a memorySize."));
+                Throws.InvalidOperationException.With.Message.Contains("'versions[0]' requires one of hash, memorySize."));
             Assert.That(_host.Vars, Is.Empty);
         }
     }
 
-    // Version returns the name, so an entry without one fails with its position. A null reads like {}.
-    [TestCase("""{ "versions": [ { "memorySize": 1 }, { "hash": null } ] }""", 1)]
-    [TestCase("""{ "versions": [ { "version": "1.0", "memorySize": 1 }, { "version": "", "memorySize": 1 } ] }""", 2)]
-    [TestCase("""{ "versions": [ { "version": "1.0", "memorySize": 1 }, null ] }""", 2)]
-    public void Initialize_VersionWithoutName_ThrowsWithThePosition(string text, int position)
+    // Version returns the name, so an entry without one or a null entry fails with its position.
+    [TestCase("""{ "versions": [ { "memorySize": 1 }, { "hash": null } ] }""", "'versions[0].version' is required.")]
+    [TestCase("""{ "versions": [ { "version": "1.0", "memorySize": 1 }, { "version": "", "memorySize": 1 } ] }""", "'versions[1].version' can't be empty.")]
+    [TestCase("""{ "versions": [ { "version": "1.0", "memorySize": 1 }, null ] }""", "'versions[1]' can't be null.")]
+    public void Initialize_VersionWithoutName_ThrowsWithThePosition(string text, string message)
     {
         string path = WriteOptions(text);
         FakePlugin plugin = new(_host);
 
-        Assert.That(
-            () => plugin.Initialize(path),
-            Throws.InvalidOperationException.With.Message.EqualTo($"Entry {position} of the versions option needs a version."));
+        Assert.That(() => plugin.Initialize(path), Throws.InvalidOperationException.With.Message.Contains(message));
     }
 
-    // A hash is 64 hex digits, so a cut-off copy or another character fails with the version and the hash.
+    // A hash is 64 hex digits, so a cut-off copy or another character fails with the key of the hash.
     [TestCase("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde")]
     [TestCase("g123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
-    public void Initialize_VersionHashThatIsNotSha256_ThrowsWithTheHash(string hash)
+    public void Initialize_VersionHashThatIsNotSha256_ThrowsWithTheKey(string hash)
     {
         string path = WriteOptions($$"""{ "versions": [ { "version": "1.0", "hash": "{{hash}}" } ] }""");
         FakePlugin plugin = new(_host);
 
-        Assert.That(
-            () => plugin.Initialize(path),
-            Throws.InvalidOperationException.With.Message.EqualTo($"Version 1.0 needs a SHA256 hash with 64 hex digits, not {hash}."));
+        Assert.That(() => plugin.Initialize(path), Throws.InvalidOperationException.With.Message.Contains("'versions[0].hash' must match"));
     }
 
     // A size reads as a number or as 0x text, like the other whole numbers of the file.
@@ -540,7 +553,6 @@ file sealed class ClashingPlugin : PluginBase
     }
 }
 
-[Options]
 file sealed class ClashingOptions
 {
     public string? GameName { get; set; }

@@ -141,8 +141,7 @@ public sealed class SettingsBuilder
     {
         foreach (var pair in tree)
         {
-            // Read a JSON null as a setting with the defaults, like an empty object.
-            var node = pair.Value ?? new();
+            var node = pair.Value;
             rows.Add(new(pair.Key, node.Label ?? pair.Key, parent, node.Enabled, node.ToolTip));
             Flatten(node.Children, pair.Key, rows);
         }

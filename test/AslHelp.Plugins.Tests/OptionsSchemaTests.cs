@@ -1,10 +1,9 @@
-using AslHelp.Options;
 using NUnit.Framework;
 using System;
+using System.ComponentModel.DataAnnotations;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace AslHelp.Plugins.Tests;
 
@@ -40,7 +39,7 @@ public sealed class OptionsSchemaTests
             Assert.That(properties.TryGetProperty("$schema", out _), Is.True);
             Assert.That(properties.TryGetProperty("gameName", out _), Is.True);
             Assert.That(properties.TryGetProperty("engineVersion", out _), Is.True);
-            Assert.That(properties.GetProperty("engineBackend").GetProperty("enum").GetArrayLength(), Is.EqualTo(2));
+            Assert.That(properties.GetProperty("engineBackend").GetProperty("anyOf")[0].GetProperty("enum").GetArrayLength(), Is.EqualTo(2));
             Assert.That(schema.RootElement.GetProperty("additionalProperties").GetBoolean(), Is.False);
         }
     }
@@ -69,9 +68,8 @@ file sealed class RequiredPlugin : PluginBase
     }
 }
 
-[Options]
 file sealed class RequiredOptions
 {
-    [JsonRequired]
+    [Required]
     public string EngineVersion { get; set; } = "";
 }

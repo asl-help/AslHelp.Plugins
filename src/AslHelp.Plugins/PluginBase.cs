@@ -207,7 +207,7 @@ public abstract partial class PluginBase
     /// </exception>
     public PluginBase Initialize()
     {
-        return Initialize(_parts.BindDefaults);
+        return Initialize(_parts.ReadDefaults);
     }
 
     /// <summary>
@@ -232,7 +232,7 @@ public abstract partial class PluginBase
     {
         ArgumentNullException.ThrowIfNull(optionsPath);
 
-        return Initialize(() => _parts.BindFile(ScriptFolder, optionsPath));
+        return Initialize(() => _parts.ReadFile(ScriptFolder, optionsPath));
     }
 
     /// <summary>
@@ -258,7 +258,7 @@ public abstract partial class PluginBase
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        return Initialize(() => _parts.BindObject(options));
+        return Initialize(() => _parts.ReadObject(options));
     }
 
     /// <summary>
@@ -605,15 +605,14 @@ public abstract partial class PluginBase
     ///     Adds the options of a part of the plugin, like the options of an engine. Call it in the constructor.
     /// </summary>
     /// <remarks>
-    ///     The options file and the options object of a script set the root keys of every part in 1 flat object.
+    ///     The options file and the options object of a script set the root keys of every part in 1 flat object. A root key
+    ///     of <typeparamref name="TOptions"/> that is a key of another part makes <see cref="Initialize()"/> and
+    ///     <see cref="RenderOptionsSchema"/> throw an <see cref="InvalidOperationException"/>.
     /// </remarks>
-    /// <typeparam name="TOptions">The options type, marked <c>[Options]</c>.</typeparam>
+    /// <typeparam name="TOptions">The options type.</typeparam>
     /// <returns>
     ///     The part, whose value <see cref="Initialize()"/> sets.
     /// </returns>
-    /// <exception cref="InvalidOperationException">
-    ///     A root key of <typeparamref name="TOptions"/> is a key of another part.
-    /// </exception>
     protected OptionsPart<TOptions> AddOptions<TOptions>()
         where TOptions : class, new()
     {
@@ -623,8 +622,8 @@ public abstract partial class PluginBase
         return part;
     }
 
-    // Bind and check every option before the 1st change to the script, so a failure leaves the plugin uninitialized.
-    private PluginBase Initialize(Func<Result> bind)
+    // Read every option before the 1st change to the script, so a failure leaves the plugin uninitialized.
+    private PluginBase Initialize(Func<Result> read)
     {
         string action = _scriptHost.CurrentAction;
         if (action != "startup")
@@ -639,20 +638,18 @@ public abstract partial class PluginBase
 
         string scriptPath = _scriptHost.ScriptPath;
         _scriptFolder = Path.GetDirectoryName(scriptPath)!;
-        bind().Unwrap();
+        read().Unwrap();
 
         var options = _options.Value;
-        var versions = GameVersions.Create(options.Versions).Unwrap();
+        GameVersions versions = new(options.Versions);
         string gameName = options.GameName ?? Path.GetFileNameWithoutExtension(scriptPath);
-        PluginLog log = new(gameName, options.LogLevel, _scriptFolder, _scriptHost);
+        PluginLog log = new(gameName, options.LogLevel ?? LogLevel.Information, _scriptFolder, _scriptHost);
 
         // Close the opened files on every failure, also when LiveSplit throws.
         try
         {
-            foreach (var entry in options.LogFiles)
+            foreach (var file in options.LogFiles)
             {
-                // Read a JSON null as a log file with the defaults, like an empty object.
-                var file = entry ?? new();
                 log.AddFile(file.Path, file.LogLevel, file.MaxLines, file.LinesToErase).Unwrap();
             }
 

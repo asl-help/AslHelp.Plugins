@@ -330,7 +330,7 @@ A file that got shorter gets read from the top again, like the new log of a game
 
 ## Options
 
-`game.jsonc` is JSON with comments and trailing commas. An unknown key fails `Initialize`. A key like `"unreal:version": "4.27"` sets 1 option inside `unreal` without writing out the object. Point `"$schema"` at `schemas/plugin-options.schema.json` to get completion in an editor. An engine plugin adds its own keys, so an Unreal script points at `schemas/unreal-plugin-options.schema.json`.
+`game.jsonc` is JSON with comments and trailing commas. An unknown key fails `Initialize`. A key like `"unreal:version": "4.27"` sets 1 option inside `unreal` without writing out the object. The same file can't also write out that object. Point `"$schema"` at `schemas/plugin-options.schema.json` to get completion in an editor. An engine plugin adds its own keys, so an Unreal script points at `schemas/unreal-plugin-options.schema.json`.
 
 ```jsonc
 {
@@ -346,7 +346,7 @@ A file that got shorter gets read from the top again, like the new log of a game
 | Key | Default | What it does |
 |---|---|---|
 | `gameName` | name of the script file | Name in the log lines and the default log file name. |
-| `logLevel` | `information` | Lowest level that reaches the LiveSplit log: `trace`, `debug`, `information`, `warning`, `error`, `off` (or `trce`, `dbug`, `info`, `warn`, `fail`). |
+| `logLevel` | `information` | Lowest level that reaches the LiveSplit log: `trace`, `debug`, `information`, `warning`, `error`, `off`. |
 | `logFiles` | none | Log files with `path`, `logLevel`, `maxLines` (4096) and `linesToErase` (512). `linesToErase` has to be at least a sixteenth of `maxLines`. |
 | `settings` | none | Settings by id with `label`, `enabled`, `toolTip` and `children`. |
 | `versions` | none | Game versions in order with `version`, `hash`, `memorySize` and `module`. See [Versions](#versions). |

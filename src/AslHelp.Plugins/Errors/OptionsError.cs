@@ -18,28 +18,16 @@ internal abstract record OptionsError : ResultError
     }
 
     /// <summary>
-    ///     Creates the error for options that don't parse, don't bind or have a value that a check refuses.
+    ///     Creates the error for an options file that doesn't read or an options object that doesn't serialize.
     /// </summary>
     /// <param name="source">Where the options came from, like the path of the file.</param>
-    /// <param name="reason">The message of the parser, the binder or the check.</param>
+    /// <param name="reason">The message of the failed read.</param>
     /// <returns>
     ///     The error.
     /// </returns>
     public static OptionsError Invalid(string source, string reason)
     {
         return new InvalidError(source, reason);
-    }
-
-    /// <summary>
-    ///     Creates the error for options that aren't 1 JSON object.
-    /// </summary>
-    /// <param name="source">Where the options came from, like the path of the file.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static OptionsError NotAnObject(string source)
-    {
-        return new NotAnObjectError(source);
     }
 
     /// <summary>
@@ -52,20 +40,6 @@ internal abstract record OptionsError : ResultError
     public static OptionsError NotOptions(string typeName)
     {
         return new NotOptionsError(typeName);
-    }
-
-    /// <summary>
-    ///     Creates the error for a root key that isn't an option of any part.
-    /// </summary>
-    /// <param name="source">Where the options came from, like the path of the file.</param>
-    /// <param name="key">The unknown key.</param>
-    /// <param name="knownKeys">The keys of every part, comma-separated.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static OptionsError UnknownKey(string source, string key, string knownKeys)
-    {
-        return new UnknownKeyError(source, key, knownKeys);
     }
 }
 
@@ -82,22 +56,8 @@ file sealed record InvalidError(
     public override string Message => SR.FormatOptionsInvalid(Source, Reason);
 }
 
-file sealed record NotAnObjectError(
-    string Source) : OptionsError
-{
-    public override string Message => SR.FormatOptionsNotAnObject(Source);
-}
-
 file sealed record NotOptionsError(
     string TypeName) : OptionsError
 {
     public override string Message => SR.FormatOptionsNotOptions(TypeName);
-}
-
-file sealed record UnknownKeyError(
-    string Source,
-    string Key,
-    string KnownKeys) : OptionsError
-{
-    public override string Message => SR.FormatOptionsUnknownKey(Source, Key, KnownKeys);
 }

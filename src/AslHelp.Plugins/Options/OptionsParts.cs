@@ -1,5 +1,4 @@
-using AslHelp.Options.Binding;
-using AslHelp.Options.Schema;
+using AslHelp.Options;
 using AslHelp.Plugins.Errors;
 using System;
 using System.Collections.Generic;
@@ -7,27 +6,18 @@ using System.IO;
 using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace AslHelp.Plugins.Options;
 
 /// <summary>
-///     Represents the options parts of a plugin, which bind 1 flat options object together.
+///     Represents the options parts of a plugin, which read 1 flat options object together.
 /// </summary>
 /// <remarks>
-///     Each part binds the root keys that its options type declares. A root key that isn't in any part fails. The binder of
-///     Shared checks the keys of every nested object.
+///     Each part reads the root keys that its options type declares. <see cref="OptionsReader"/> fails on a key that isn't
+///     an option at any depth and skips the <c>$schema</c> key of a file.
 /// </remarks>
 internal sealed class OptionsParts
 {
-    private const string SchemaKey = "$schema";
-
-    private static readonly JsonDocumentOptions _jsonc = new()
-    {
-        AllowTrailingCommas = true,
-        CommentHandling = JsonCommentHandling.Skip,
-    };
-
     private static readonly JsonSerializerOptions _schemaOptions = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -40,49 +30,45 @@ internal sealed class OptionsParts
     /// <summary>
     ///     Adds a part.
     /// </summary>
+    /// <remarks>
+    ///     A root key of the part that is a key of another part fails the 1st read and <see cref="RenderSchema"/>.
+    /// </remarks>
     /// <param name="part">The part.</param>
-    /// <exception cref="InvalidOperationException">
-    ///     A root key of the part is a key of another part.
-    /// </exception>
     public void Add(IOptionsPart part)
     {
-        foreach (var member in OptionsContract.GetMembers(part.OptionsType))
-        {
-            if (PartOf(member.Key) is { } other)
-            {
-                throw new InvalidOperationException(SR.FormatOptionsKeyTaken(member.Key, part.OptionsType.Name, other.OptionsType.Name));
-            }
-        }
-
         _parts.Add(part);
     }
 
     /// <summary>
-    ///     Binds every part to its defaults.
+    ///     Reads the defaults of every part.
     /// </summary>
     /// <returns>
     ///     A failure when the defaults of a part don't pass its checks.
     /// </returns>
-    public Result BindDefaults()
+    /// <exception cref="InvalidOperationException">
+    ///     A root key of a part is a key of another part.
+    /// </exception>
+    public Result ReadDefaults()
     {
-        using var empty = JsonDocument.Parse("{}");
-
-        return Bind(empty.RootElement, SR.OptionsDefaultsSource, SR.OptionsDefaultsSubject);
+        return Read(OptionsSource.Json("{}", SR.OptionsDefaultsSource));
     }
 
     /// <summary>
-    ///     Binds every part to an options file.
+    ///     Reads every part from an options file.
     /// </summary>
     /// <remarks>
-    ///     The file is JSON with comments and trailing commas. The binder skips its <c>$schema</c> key. A key like
-    ///     <c>"unreal:version"</c> sets <c>version</c> inside <c>unreal</c>.
+    ///     The file is JSON with comments and trailing commas. A key like <c>"unreal:version"</c> sets <c>version</c> inside
+    ///     <c>unreal</c>.
     /// </remarks>
     /// <param name="folder">The full path of the folder that a relative path starts in.</param>
     /// <param name="relativePath">The path of the file, relative to <paramref name="folder"/>.</param>
     /// <returns>
-    ///     A failure when the path is invalid or the file doesn't exist, doesn't parse or doesn't bind.
+    ///     A failure when the path is invalid or the file doesn't exist, doesn't read or has invalid options.
     /// </returns>
-    public Result BindFile(string folder, string relativePath)
+    /// <exception cref="InvalidOperationException">
+    ///     A root key of a part is a key of another part.
+    /// </exception>
+    public Result ReadFile(string folder, string relativePath)
     {
         string path;
         try
@@ -99,27 +85,30 @@ internal sealed class OptionsParts
             return OptionsError.FileNotFound(path);
         }
 
+        string text;
         try
         {
-            var document = JsonNode.Parse(File.ReadAllText(path), documentOptions: _jsonc);
-            ColonKeys.Expand(document);
-
-            return Bind(JsonSerializer.SerializeToElement(document), path, SR.OptionsFileSubject);
+            text = File.ReadAllText(path);
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return OptionsError.Invalid(path, ex.Message);
         }
+
+        return Read(OptionsSource.Json(text, path));
     }
 
     /// <summary>
-    ///     Binds every part to the public properties of an object, like an anonymous object or a dictionary.
+    ///     Reads every part from the public properties of an object, like an anonymous object or a dictionary.
     /// </summary>
     /// <param name="options">The object.</param>
     /// <returns>
-    ///     A failure when the object doesn't bind or can't have options, like a delegate.
+    ///     A failure when the object has invalid options or can't have options, like a delegate.
     /// </returns>
-    public Result BindObject(object options)
+    /// <exception cref="InvalidOperationException">
+    ///     A root key of a part is a key of another part.
+    /// </exception>
+    public Result ReadObject(object options)
     {
         if (options is Delegate)
         {
@@ -141,7 +130,7 @@ internal sealed class OptionsParts
             return OptionsError.NotOptions(options.GetType().Name);
         }
 
-        return Bind(root, SR.OptionsObjectSource, SR.OptionsObjectSubject);
+        return Read(OptionsSource.Json(root, SR.OptionsObjectSource));
     }
 
     /// <summary>
@@ -151,93 +140,19 @@ internal sealed class OptionsParts
     ///     The schema, indented, with LF line endings.
     /// </returns>
     /// <exception cref="InvalidOperationException">
-    ///     A part writes a schema key with another value than the 1st part.
+    ///     A root key of a part is a key of another part.
     /// </exception>
     public string RenderSchema()
     {
-        var schema = OptionsSchemaExporter.Export(_parts[0].OptionsType, SR.OptionsSchemaTitle, allowColonKeys: true);
-
-        foreach (var part in _parts.Skip(1))
-        {
-            Merge(schema, OptionsSchemaExporter.Export(part.OptionsType, SR.OptionsSchemaTitle, allowColonKeys: true), part.OptionsType);
-        }
-
-        return schema.ToJsonString(_schemaOptions) + "\n";
+        return OptionsSchemaExporter.Export(OptionsTypes(), SR.OptionsSchemaTitle).ToJsonString(_schemaOptions) + "\n";
     }
 
-    // Merge objects by key and append arrays, so the properties, the required list and the conditions of every part reach
-    // the schema. Skip a value both parts write, like the $schema property.
-    private static void Merge(JsonObject target, JsonObject source, Type optionsType)
+    // Read every part before the 1st commit, so a failure leaves every part as it was.
+    private Result Read(OptionsSource source)
     {
-        foreach (var pair in source.ToArray())
+        if (!OptionsReader.Read(OptionsTypes(), source).TryUnwrap(out var values, out var error))
         {
-            _ = source.Remove(pair.Key);
-
-            switch (target[pair.Key], pair.Value)
-            {
-                case (null, var value):
-                {
-                    target[pair.Key] = value;
-                    break;
-                }
-                case (JsonObject targetObject, JsonObject sourceObject):
-                {
-                    Merge(targetObject, sourceObject, optionsType);
-                    break;
-                }
-                case (JsonArray targetArray, JsonArray sourceArray):
-                {
-                    var items = sourceArray.ToArray();
-                    sourceArray.Clear();
-                    foreach (var item in items)
-                    {
-                        targetArray.Add(item);
-                    }
-
-                    break;
-                }
-                case var (targetValue, value) when JsonNode.DeepEquals(targetValue, value):
-                {
-                    break;
-                }
-                default:
-                {
-                    throw new InvalidOperationException(SR.FormatOptionsSchemaConflict(pair.Key, optionsType.Name));
-                }
-            }
-        }
-    }
-
-    // Bind every part before the 1st commit, so a failure leaves every part as it was.
-    private Result Bind(JsonElement root, string source, string subject)
-    {
-        if (root.ValueKind is not JsonValueKind.Object)
-        {
-            return OptionsError.NotAnObject(source);
-        }
-
-        string[] keys = [.. root.EnumerateObject().Select(static property => property.Name)];
-        foreach (string key in keys)
-        {
-            if (key != SchemaKey && PartOf(key) is null)
-            {
-                return OptionsError.UnknownKey(source, key, string.Join(", ", _parts.SelectMany(KeysOf)));
-            }
-        }
-
-        object[] values = new object[_parts.Count];
-
-        try
-        {
-            for (int i = 0; i < _parts.Count; i++)
-            {
-                var part = _parts[i];
-                values[i] = part.Bind(root, subject, [.. keys.Where(key => PartOf(key) != part)]);
-            }
-        }
-        catch (JsonException ex)
-        {
-            return OptionsError.Invalid(source, ex.Message);
+            return error;
         }
 
         for (int i = 0; i < _parts.Count; i++)
@@ -248,13 +163,8 @@ internal sealed class OptionsParts
         return Result.Ok();
     }
 
-    private static IEnumerable<string> KeysOf(IOptionsPart part)
+    private Type[] OptionsTypes()
     {
-        return OptionsContract.GetMembers(part.OptionsType).Select(static member => member.Key);
-    }
-
-    private IOptionsPart? PartOf(string key)
-    {
-        return _parts.Find(part => OptionsContract.TryGetMember(part.OptionsType, key, out _));
+        return [.. _parts.Select(static part => part.OptionsType)];
     }
 }
