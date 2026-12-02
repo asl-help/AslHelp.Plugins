@@ -36,7 +36,7 @@ public sealed partial class PluginMemory
     /// <exception cref="InvalidOperationException">
     ///     Windows didn't list the modules of the game process or the game process changed.
     /// </exception>
-    public PluginModule MainModule => Unwrap(FindMainModule());
+    public PluginModule MainModule => FindMainModule().Unwrap();
 
     /// <summary>
     ///     Gets the loaded modules of the game process by file name, like <c>Modules["game.dll"]</c>.
@@ -147,7 +147,7 @@ public sealed partial class PluginMemory
         ArgumentNullException.ThrowIfNull(offsets);
         ThrowIfPointer<T>();
 
-        return Unwrap(Remote.Read<T>(End(address, offsets)));
+        return Remote.Read<T>(End(address, offsets)).Unwrap();
     }
 
     /// <summary>
@@ -244,7 +244,7 @@ public sealed partial class PluginMemory
         ArgumentNullException.ThrowIfNull(offsets);
         ThrowIfPointer<T>();
 
-        return Unwrap(Remote.ReadArray<T>(End(address, offsets), length));
+        return Remote.ReadArray<T>(End(address, offsets), length).Unwrap();
     }
 
     /// <summary>
@@ -321,7 +321,7 @@ public sealed partial class PluginMemory
     {
         ArgumentNullException.ThrowIfNull(offsets);
 
-        return (IntPtr)Unwrap(Remote.ReadPointer(End(address, offsets)));
+        return (IntPtr)Remote.ReadPointer(End(address, offsets)).Unwrap();
     }
 
     /// <summary>
@@ -506,7 +506,7 @@ public sealed partial class PluginMemory
         var stringType = ToStringType(type);
         ArgumentNullException.ThrowIfNull(offsets);
 
-        return Unwrap(Remote.ReadString(End(address, offsets), length, stringType));
+        return Remote.ReadString(End(address, offsets), length, stringType).Unwrap();
     }
 
     /// <summary>
@@ -593,7 +593,7 @@ public sealed partial class PluginMemory
         ArgumentNullException.ThrowIfNull(offsets);
         ThrowIfPointer<T>();
 
-        Unwrap(WriteValue(End(address, offsets), value));
+        WriteValue(End(address, offsets), value).Unwrap();
     }
 
     /// <summary>
@@ -684,7 +684,7 @@ public sealed partial class PluginMemory
         ArgumentNullException.ThrowIfNull(offsets);
         ThrowIfPointer<T>();
 
-        Unwrap(Remote.Write(End(address, offsets), MemoryMarshal.AsBytes(values.AsSpan())));
+        Remote.Write(End(address, offsets), MemoryMarshal.AsBytes(values.AsSpan())).Unwrap();
     }
 
     /// <summary>
@@ -698,7 +698,7 @@ public sealed partial class PluginMemory
     /// </exception>
     internal IReadOnlyList<MemoryModule> ListModules()
     {
-        return Unwrap(Remote.GetModules());
+        return Remote.GetModules().Unwrap();
     }
 
     /// <summary>
@@ -713,7 +713,7 @@ public sealed partial class PluginMemory
     /// </exception>
     internal PluginModule? FindModule(string name)
     {
-        return Unwrap(Modules.Find(name));
+        return Modules.Find(name).Unwrap();
     }
 
     /// <summary>
@@ -813,19 +813,6 @@ public sealed partial class PluginMemory
         return offsets.Length == 0 ? (Address)address : Remote.Deref((Address)address, Widen(offsets));
     }
 
-    private static T Unwrap<T>(Result<T> result)
-    {
-        return result.TryUnwrap(out var value, out var error) ? value : throw new InvalidOperationException(error.Message);
-    }
-
-    private static void Unwrap(Result result)
-    {
-        if (result.IsErr)
-        {
-            throw new InvalidOperationException(result.Error.Message);
-        }
-    }
-
     private Result<PluginModule> FindMainModule()
     {
         if (_mainModule is not null)
@@ -845,7 +832,7 @@ public sealed partial class PluginMemory
 
     private Address End(IntPtr address, int[] offsets)
     {
-        return Unwrap(Follow(address, offsets));
+        return Follow(address, offsets).Unwrap();
     }
 
     // Point a span at the value on the stack, because MemoryMarshal.CreateReadOnlySpan doesn't exist on .NET Framework.

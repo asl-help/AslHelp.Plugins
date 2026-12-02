@@ -1,5 +1,4 @@
 using AslHelp.Logging;
-using AslHelp.Options;
 using AslHelp.Plugins.Errors;
 using AslHelp.Plugins.Hosting;
 using System;
@@ -7,8 +6,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Text.Json;
 
 namespace AslHelp.Plugins.Logging;
 
@@ -20,10 +17,10 @@ internal sealed class PluginLog : IDisposable
 {
     private const string PluginName = "asl-help";
 
-    private readonly List<FileSink> _files = [];
+    private readonly List<(FileSink File, LabeledSink ScriptSink)> _files = [];
     private readonly IScriptHost _host;
     private readonly LogLevel _level;
-    private readonly Logger _logger = new();
+    private readonly Logger _scriptLogger = new();
     private readonly string _scriptFolder;
 
     /// <summary>
@@ -32,22 +29,30 @@ internal sealed class PluginLog : IDisposable
     /// <param name="gameName">The game name in front of every line of the script.</param>
     /// <param name="level">The lowest level of a line in the LiveSplit log and the default level of a log file.</param>
     /// <param name="scriptFolder">The full path of the folder of the script, which every log file has to be in.</param>
-    /// <param name="host">The host that gives the action and the line of a script line at the trace level.</param>
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The logger disposes its sinks.")]
+    /// <param name="host">The host that reads the action and the line of a script line at the trace level.</param>
+    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The trace sink doesn't have anything to dispose.")]
     public PluginLog(string gameName, LogLevel level, string scriptFolder, IScriptHost host)
     {
         _host = host;
         _level = level;
         _scriptFolder = scriptFolder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
 
-        _logger.AddSink(new TraceSink(level));
         GameName = gameName;
+        AddSink(new TraceSink(level));
     }
 
     /// <summary>
     ///     Gets the game name in front of every line of the script.
     /// </summary>
     public string GameName { get; }
+
+    /// <summary>
+    ///     Gets the logger of the plugin, which writes its lines under <c>asl-help</c>.
+    /// </summary>
+    /// <remarks>
+    ///     An engine plugin passes it to its engine library, so the lines of the library reach the log of the script.
+    /// </remarks>
+    public Logger PluginLogger { get; } = new();
 
     /// <summary>
     ///     Opens a log file in the folder of the script. Opening the same file again does nothing.
@@ -57,11 +62,11 @@ internal sealed class PluginLog : IDisposable
     /// <param name="maxLines">The number of lines the file can have before the oldest lines get erased.</param>
     /// <param name="linesToErase">The number of lines to erase when the file grows past <paramref name="maxLines"/>.</param>
     /// <returns>
-    ///     A failure when the file is outside of the folder of the script, the level or the counts are invalid or the file
-    ///     doesn't open.
+    ///     A failure when the file is outside of the folder of the script, the file sink refuses the counts or the file doesn't
+    ///     open.
     /// </returns>
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The logger disposes its sinks.")]
-    public Result AddFile(string? path, string? level, int maxLines, int linesToErase)
+    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Dispose disposes the files.")]
+    public Result AddFile(string? path, LogLevel? level, int maxLines, int linesToErase)
     {
         path ??= FileName(GameName) + ".log";
 
@@ -81,36 +86,25 @@ internal sealed class PluginLog : IDisposable
             return LogFileError.OutsideScriptFolder(fullPath, _scriptFolder.TrimEnd(Path.DirectorySeparatorChar));
         }
 
-        if (maxLines < 1 || linesToErase < 1 || linesToErase > maxLines)
+        lock (_files)
         {
-            return LogFileError.LineCounts(maxLines, linesToErase);
-        }
-
-        if (!ParseLevel(level).TryUnwrap(out var fileLevel, out var error))
-        {
-            return error;
-        }
-
-        if (_logger.GetSink<FileSink>(sink => string.Equals(sink.Path, fullPath, StringComparison.OrdinalIgnoreCase)) is not null)
-        {
-            return Result.Ok();
+            if (_files.Exists(entry => string.Equals(entry.File.Path, fullPath, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Result.Ok();
+            }
         }
 
         try
         {
-            // Open the file once here, because the sink opens it on its writer thread and drops the error there.
-            _ = Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-            new FileStream(fullPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite).Dispose();
-
-            FileSink file = new(fullPath, fileLevel, maxLines, linesToErase);
-            _logger.AddSink(file);
+            FileSink file = new(fullPath, level ?? _level, maxLines, linesToErase);
+            var scriptSink = AddSink(file);
 
             lock (_files)
             {
-                _files.Add(file);
+                _files.Add((file, scriptSink));
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
             return LogFileError.NotOpened(fullPath, ex.Message);
         }
@@ -125,13 +119,22 @@ internal sealed class PluginLog : IDisposable
     /// </summary>
     public void Dispose()
     {
+        (FileSink File, LabeledSink ScriptSink)[] files;
+
         // Empty the list 1st, so a write from another thread after this point doesn't reach a closed file.
         lock (_files)
         {
+            files = [.. _files];
             _files.Clear();
         }
 
-        _logger.Dispose();
+        PluginLogger.Dispose();
+        _scriptLogger.Dispose();
+
+        foreach (var (file, _) in files)
+        {
+            file.Dispose();
+        }
     }
 
     /// <summary>
@@ -141,9 +144,9 @@ internal sealed class PluginLog : IDisposable
     /// <param name="value">The value, formatted with the invariant culture. <see langword="null"/> writes an empty line.</param>
     public void Write(LogLevel level, object? value)
     {
-        if (_logger.IsEnabled(level))
+        if (PluginLogger.IsEnabled(level))
         {
-            _logger.Log(new LogEvent(level, PluginName, Convert.ToString(value, CultureInfo.InvariantCulture) ?? "", "", "", 0));
+            PluginLogger.Log(new LogEvent(level, Convert.ToString(value, CultureInfo.InvariantCulture) ?? "", "", "", 0));
         }
     }
 
@@ -156,9 +159,9 @@ internal sealed class PluginLog : IDisposable
     /// <param name="value">The value as its <see cref="object.ToString"/>. <see langword="null"/> writes an empty line.</param>
     public void WriteScript(object? value)
     {
-        if (_logger.IsEnabled(LogLevel.Information))
+        if (_scriptLogger.IsEnabled(LogLevel.Information))
         {
-            EmitScript(value?.ToString() ?? "");
+            WriteScriptLine(value?.ToString() ?? "");
         }
     }
 
@@ -172,14 +175,14 @@ internal sealed class PluginLog : IDisposable
     /// </exception>
     public void WriteScriptFormat(string format, object?[] args)
     {
-        if (_logger.IsEnabled(LogLevel.Information))
+        if (_scriptLogger.IsEnabled(LogLevel.Information))
         {
-            EmitScript(string.Format(CultureInfo.InvariantCulture, format, args));
+            WriteScriptLine(string.Format(CultureInfo.InvariantCulture, format, args));
         }
     }
 
     /// <summary>
-    ///     Writes a line to the log files only.
+    ///     Writes a line of the script to the log files only.
     /// </summary>
     /// <remarks>
     ///     Works on any thread.
@@ -188,15 +191,15 @@ internal sealed class PluginLog : IDisposable
     /// <param name="message">The line.</param>
     public void WriteToFiles(LogLevel level, string message)
     {
-        LogEvent line = new(level, GameName, message, "", "", 0);
+        LogEvent line = new(level, message, "", "", 0);
 
         lock (_files)
         {
-            foreach (var file in _files)
+            foreach (var (_, scriptSink) in _files)
             {
-                if (level >= file.MinimumLevel)
+                if (level >= scriptSink.MinimumLevel)
                 {
-                    file.Write(line, 0);
+                    scriptSink.Write(line);
                 }
             }
         }
@@ -213,34 +216,28 @@ internal sealed class PluginLog : IDisposable
         return gameName;
     }
 
-    private void EmitScript(string message)
+    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The loggers dispose the labeled sinks.")]
+    private LabeledSink AddSink(ILogSink sink)
+    {
+        LabeledSink scriptSink = new(GameName, sink);
+
+        PluginLogger.AddSink(new LabeledSink(PluginName, sink));
+        _scriptLogger.AddSink(scriptSink);
+
+        return scriptSink;
+    }
+
+    private void WriteScriptLine(string message)
     {
         // Read the call site only for a sink that writes it, because it costs a stack trace with line numbers.
-        if (!_logger.IsEnabled(LogLevel.Trace))
+        if (!_scriptLogger.IsEnabled(LogLevel.Trace))
         {
-            _logger.Log(new LogEvent(LogLevel.Information, GameName, message, "", "", 0));
+            _scriptLogger.Log(new LogEvent(LogLevel.Information, message, "", "", 0));
 
             return;
         }
 
         var site = _host.CallSite;
-        _logger.Log(new LogEvent(LogLevel.Information, GameName, message, site.Action, _host.ScriptPath, site.Line));
-    }
-
-    private Result<LogLevel> ParseLevel(string? level)
-    {
-        if (level is null)
-        {
-            return _level;
-        }
-
-        try
-        {
-            return Choice.Parse<LogLevel>(level, "", "logLevel");
-        }
-        catch (JsonException)
-        {
-            return LogFileError.InvalidLevel(level, string.Join(", ", Choice.GetNames<LogLevel>().Concat(Choice.GetAliases<LogLevel>())));
-        }
+        _scriptLogger.Log(new LogEvent(LogLevel.Information, message, site.Action, _host.ScriptPath, site.Line));
     }
 }

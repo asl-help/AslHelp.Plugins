@@ -126,7 +126,7 @@ public abstract partial class PluginBase
     ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran, LiveSplit isn't connected to a game or
     ///     the game process doesn't open.
     /// </exception>
-    public PluginMemory Memory => Unwrap(Connect());
+    public PluginMemory Memory => Connect().Unwrap();
 
     /// <summary>
     ///     Gets the builder that adds settings to the settings of the script in <c>startup {}</c>.
@@ -164,7 +164,7 @@ public abstract partial class PluginBase
     ///     Gets the watchers of the script by name, which <see cref="Update"/> updates.
     /// </summary>
     /// <remarks>
-    ///     The registry takes a chain, any <c>IWatcherSource</c> or a watcher of LiveSplit and gives back LiveSplit watchers.
+    ///     The registry takes a chain, any <c>IWatcherSource</c> or a watcher of LiveSplit and returns LiveSplit watchers.
     ///     The watchers belong to 1 game process, so <c>init {}</c> registers them again for the next process.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
@@ -394,7 +394,8 @@ public abstract partial class PluginBase
     {
         ThrowIfNotReady();
 
-        ThrowIfFailed(_log!.AddFile(path, logLevel, maxLines, linesToErase));
+        var level = ParseLogLevel(logLevel).Unwrap();
+        _log!.AddFile(path, level, maxLines, linesToErase).Unwrap();
 
         return this;
     }
@@ -638,13 +639,12 @@ public abstract partial class PluginBase
 
         string scriptPath = _scriptHost.ScriptPath;
         _scriptFolder = Path.GetDirectoryName(scriptPath)!;
-        ThrowIfFailed(bind());
+        bind().Unwrap();
 
         var options = _options.Value;
-        var versions = Unwrap(GameVersions.Create(options.Versions));
+        var versions = GameVersions.Create(options.Versions).Unwrap();
         string gameName = options.GameName ?? Path.GetFileNameWithoutExtension(scriptPath);
-        var level = Choice.Parse<LogLevel>(options.LogLevel, SR.OptionsObjectSubject, "logLevel");
-        PluginLog log = new(gameName, level, _scriptFolder, _scriptHost);
+        PluginLog log = new(gameName, options.LogLevel, _scriptFolder, _scriptHost);
 
         // Close the opened files on every failure, also when LiveSplit throws.
         try
@@ -653,10 +653,10 @@ public abstract partial class PluginBase
             {
                 // Read a JSON null as a log file with the defaults, like an empty object.
                 var file = entry ?? new();
-                ThrowIfFailed(log.AddFile(file.Path, file.LogLevel, file.MaxLines, file.LinesToErase));
+                log.AddFile(file.Path, file.LogLevel, file.MaxLines, file.LinesToErase).Unwrap();
             }
 
-            ThrowIfFailed(_settings.Add(options.Settings));
+            _settings.Add(options.Settings).Unwrap();
 
             var vars = _scriptHost.Vars;
             vars["Log"] = new Action<object?>(Log);
@@ -680,17 +680,20 @@ public abstract partial class PluginBase
         return this;
     }
 
-    private static void ThrowIfFailed(Result result)
+    // Read the level of LogToFile here, because the options bind the level of a log file as a LogLevel already.
+    private static Result<LogLevel?> ParseLogLevel(string? text)
     {
-        if (result.IsErr)
+        if (text is null)
         {
-            throw new InvalidOperationException(result.Error.Message);
+            return Result.Ok<LogLevel?>(null);
         }
-    }
 
-    private static T Unwrap<T>(Result<T> result)
-    {
-        return result.TryUnwrap(out var value, out var error) ? value : throw new InvalidOperationException(error.Message);
+        if (!Choice.TryParse(text, out LogLevel level))
+        {
+            return LogFileError.InvalidLevel(text, string.Join(", ", Choice.GetNames<LogLevel>()));
+        }
+
+        return level;
     }
 
     // Compare by reference, because LiveSplit creates a new Process object for each process it connects to.

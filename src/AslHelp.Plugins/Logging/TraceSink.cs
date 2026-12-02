@@ -26,9 +26,9 @@ internal sealed class TraceSink(
     // after this sink still need the line. The event log listener of a Debug LiveSplit throws on each warning.
     /// <inheritdoc/>
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A trace listener can throw anything.")]
-    public void Write(in LogEvent logEvent, int indent)
+    public void Write(in LogEvent logEvent)
     {
-        string line = _formatter(in logEvent, indent);
+        string line = _formatter(in logEvent);
 
         try
         {

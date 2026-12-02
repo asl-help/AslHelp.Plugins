@@ -157,7 +157,7 @@ public sealed class ScriptExceptionFormatterTests
     [Test]
     public void Handle_WithALogFileAtLevelOff_WritesNothingToIt()
     {
-        Assert.That(_log!.AddFile(null, "off", 100, 10).IsOk, Is.True);
+        Assert.That(_log!.AddFile(null, LogLevel.Off, 100, 10).IsOk, Is.True);
 
         _formatter!.Handle(null, new(Runtime(Thrown, InnerStack)));
         _log.Dispose();

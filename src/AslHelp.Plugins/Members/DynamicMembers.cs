@@ -43,7 +43,7 @@ public abstract class DynamicMembers : DynamicObject
     {
         ArgumentNullException.ThrowIfNull(binder);
 
-        result = Unwrap(GetMember(binder.Name));
+        result = ScriptValue.From(GetMember(binder.Name).Unwrap());
 
         return true;
     }
@@ -72,7 +72,7 @@ public abstract class DynamicMembers : DynamicObject
             throw new InvalidOperationException(MemberError.IndexCount(ToString(), indexes.Length).Message);
         }
 
-        result = Unwrap(GetItem(indexes[0]));
+        result = ScriptValue.From(GetItem(indexes[0]).Unwrap());
 
         return true;
     }
@@ -96,10 +96,5 @@ public abstract class DynamicMembers : DynamicObject
     protected virtual Result<object?> GetItem(object? key)
     {
         return MemberError.NotIndexable(ToString());
-    }
-
-    private static object? Unwrap(Result<object?> result)
-    {
-        return result.TryUnwrap(out object? value, out var error) ? ScriptValue.From(value) : throw new InvalidOperationException(error.Message);
     }
 }

@@ -57,9 +57,6 @@
   <data name="LogFileInvalidLevel" xml:space="preserve">
     <value>Unknown log level {0}. Use 1 of {1}.</value>
   </data>
-  <data name="LogFileLineCounts" xml:space="preserve">
-    <value>maxLines {0} and linesToErase {1} don't fit. Use maxLines 1 or more and linesToErase 1 to maxLines.</value>
-  </data>
   <data name="LogFileNotOpened" xml:space="preserve">
     <value>Can't open the log file {0}. {1}</value>
   </data>

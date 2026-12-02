@@ -347,7 +347,7 @@ A file that got shorter gets read from the top again, like the new log of a game
 |---|---|---|
 | `gameName` | name of the script file | Name in the log lines and the default log file name. |
 | `logLevel` | `information` | Lowest level that reaches the LiveSplit log: `trace`, `debug`, `information`, `warning`, `error`, `off` (or `trce`, `dbug`, `info`, `warn`, `fail`). |
-| `logFiles` | none | Log files with `path`, `logLevel`, `maxLines` (4096) and `linesToErase` (512). |
+| `logFiles` | none | Log files with `path`, `logLevel`, `maxLines` (4096) and `linesToErase` (512). `linesToErase` has to be at least a sixteenth of `maxLines`. |
 | `settings` | none | Settings by id with `label`, `enabled`, `toolTip` and `children`. |
 | `versions` | none | Game versions in order with `version`, `hash`, `memorySize` and `module`. See [Versions](#versions). |
 

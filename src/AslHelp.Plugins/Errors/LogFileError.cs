@@ -19,19 +19,6 @@ internal abstract record LogFileError : ResultError
     }
 
     /// <summary>
-    ///     Creates the error for line counts that don't fit together.
-    /// </summary>
-    /// <param name="maxLines">The number of lines the file can have.</param>
-    /// <param name="linesToErase">The number of lines to erase when the file grows past <paramref name="maxLines"/>.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static LogFileError LineCounts(int maxLines, int linesToErase)
-    {
-        return new LineCountsError(maxLines, linesToErase);
-    }
-
-    /// <summary>
     ///     Creates the error for a log file that Windows refused to create.
     /// </summary>
     /// <param name="path">The full path of the file.</param>
@@ -63,13 +50,6 @@ file sealed record InvalidLevelError(
     string Levels) : LogFileError
 {
     public override string Message => SR.FormatLogFileInvalidLevel(Level, Levels);
-}
-
-file sealed record LineCountsError(
-    int MaxLines,
-    int LinesToErase) : LogFileError
-{
-    public override string Message => SR.FormatLogFileLineCounts(MaxLines, LinesToErase);
 }
 
 file sealed record NotOpenedError(

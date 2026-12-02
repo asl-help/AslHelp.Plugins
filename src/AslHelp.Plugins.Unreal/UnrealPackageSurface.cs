@@ -53,7 +53,7 @@ public sealed class UnrealPackageSurface : DynamicMembers
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return new UnrealClassSurface(UnrealSurface.Unwrap(_package.FindClass(name)));
+        return new UnrealClassSurface(_package.FindClass(name).Unwrap());
     }
 
     /// <summary>
@@ -68,7 +68,7 @@ public sealed class UnrealPackageSurface : DynamicMembers
     [SuppressMessage("Design", "CA1024:Use properties where appropriate", Justification = "The lookups of every engine plugin are Get methods.")]
     public UnrealClassSurface[] GetClasses()
     {
-        return [.. UnrealSurface.Unwrap(_package.GetClasses()).Select(static klass => new UnrealClassSurface(klass))];
+        return [.. _package.GetClasses().Unwrap().Select(static klass => new UnrealClassSurface(klass))];
     }
 
     /// <summary>

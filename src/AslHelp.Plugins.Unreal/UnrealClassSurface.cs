@@ -46,7 +46,7 @@ public sealed class UnrealClassSurface
     [SuppressMessage("Design", "CA1024:Use properties where appropriate", Justification = GetJustification)]
     public UnrealClassSurface[] GetDerivedClasses()
     {
-        return [.. UnrealSurface.Unwrap(_class.GetDerivedClasses()).Select(static klass => new UnrealClassSurface(klass))];
+        return [.. _class.GetDerivedClasses().Unwrap().Select(static klass => new UnrealClassSurface(klass))];
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ public sealed class UnrealClassSurface
     [SuppressMessage("Design", "CA1024:Use properties where appropriate", Justification = GetJustification)]
     public MemberChain[] GetInstances()
     {
-        return [.. UnrealSurface.Unwrap(_class.GetInstances()).Select(static obj => new MemberChain(obj.Path))];
+        return [.. _class.GetInstances().Unwrap().Select(static obj => new MemberChain(obj.Path))];
     }
 
     /// <summary>
@@ -79,7 +79,7 @@ public sealed class UnrealClassSurface
     [SuppressMessage("Design", "CA1024:Use properties where appropriate", Justification = GetJustification)]
     public UnrealPropertySurface[] GetProperties()
     {
-        return [.. UnrealSurface.Unwrap(_class.GetProperties()).Select(static property => new UnrealPropertySurface(property))];
+        return [.. _class.GetProperties().Unwrap().Select(static property => new UnrealPropertySurface(property))];
     }
 
     /// <summary>
@@ -99,7 +99,7 @@ public sealed class UnrealClassSurface
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return new UnrealPropertySurface(UnrealSurface.Unwrap(_class.FindProperty(name)));
+        return new UnrealPropertySurface(_class.FindProperty(name).Unwrap());
     }
 
     /// <summary>

@@ -55,12 +55,12 @@ public sealed class PluginBaseWatcherCheckTests
     [Test]
     public void Update_ANewErrorWithTheSameMessage_LogsTheReasonOnce()
     {
-        FakeWatcherSource<int> source = new(1) { Error = new ExceptionError(new InvalidOperationException("The pipe is closed.")) };
+        FakeWatcherSource<int> source = new(1) { Error = ExceptionError.FromException(new InvalidOperationException("The pipe is closed.")) };
         _plugin!.Watchers["hp"] = source;
         Dictionary<string, object?> current = [];
 
         RunTicks(_plugin.Watchers, current, 1);
-        source.Created[0].ReadError = new ExceptionError(new InvalidOperationException("The pipe is closed."));
+        source.Created[0].ReadError = ExceptionError.FromException(new InvalidOperationException("The pipe is closed."));
         RunTicks(_plugin.Watchers, current, 200);
 
         Assert.That(WatcherLines("hp").Select(static line => line.Text), Is.EqualTo(["watcher hp: The pipe is closed."]));

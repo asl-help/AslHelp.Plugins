@@ -30,6 +30,6 @@ internal sealed class FakeWatcher<T>(ITickCounter ticks) : Watcher<T>(ticks)
     {
         Reads++;
 
-        return ReadError is { } error ? Result.Err<T>(error) : Result.Ok(Value!);
+        return ReadError is { } error ? error : Result.Ok(Value!);
     }
 }

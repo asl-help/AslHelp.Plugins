@@ -75,7 +75,7 @@ public sealed class UnrealSurface
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return new UnrealPackageSurface(Unwrap(_unrealGame.FindPackage(name)));
+        return new UnrealPackageSurface(_unrealGame.FindPackage(name).Unwrap());
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ public sealed class UnrealSurface
     [SuppressMessage("Design", "CA1024:Use properties where appropriate", Justification = GetJustification)]
     public UnrealPackageSurface[] GetPackages()
     {
-        return [.. Unwrap(_unrealGame.GetPackages()).Select(static package => new UnrealPackageSurface(package))];
+        return [.. _unrealGame.GetPackages().Unwrap().Select(static package => new UnrealPackageSurface(package))];
     }
 
     /// <summary>
@@ -113,22 +113,6 @@ public sealed class UnrealSurface
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return new MemberChain(Unwrap(_unrealGame.FindSubsystem(name)).Path);
-    }
-
-    /// <summary>
-    ///     Returns the value of a lookup of the engine library or throws its reason.
-    /// </summary>
-    /// <typeparam name="T">The type of the value.</typeparam>
-    /// <param name="result">The result of the lookup.</param>
-    /// <returns>
-    ///     The value.
-    /// </returns>
-    /// <exception cref="InvalidOperationException">
-    ///     The lookup failed.
-    /// </exception>
-    internal static T Unwrap<T>(Result<T> result)
-    {
-        return result.TryUnwrap(out var value, out var error) ? value : throw new InvalidOperationException(error.Message);
+        return new MemberChain(_unrealGame.FindSubsystem(name).Unwrap().Path);
     }
 }

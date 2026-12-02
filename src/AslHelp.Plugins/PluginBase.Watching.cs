@@ -355,7 +355,7 @@ public abstract partial class PluginBase
         ArgumentNullException.ThrowIfNull(chain);
         ThrowIfNotReady();
 
-        return ScriptValue.From(Unwrap(chain.Read()));
+        return ScriptValue.From(chain.Read().Unwrap());
     }
 
     /// <summary>
@@ -381,7 +381,7 @@ public abstract partial class PluginBase
         ArgumentNullException.ThrowIfNull(chain);
         ThrowIfNotReady();
 
-        return Unwrap(chain.Read<T>());
+        return chain.Read<T>().Unwrap();
     }
 }
 
