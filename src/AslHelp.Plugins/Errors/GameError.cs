@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 
 namespace AslHelp.Plugins.Errors;
@@ -8,6 +9,9 @@ namespace AslHelp.Plugins.Errors;
 internal abstract record GameError : ResultError
 {
     private const int AccessDenied = 5;
+
+    // Compare with the message Windows formats for access denied, because the error of the memory only has that message and not the code.
+    private static readonly string _accessDeniedReason = new Win32Exception(AccessDenied).Message;
 
     /// <summary>
     ///     Creates the error for a script that LiveSplit hasn't connected to a game.
@@ -21,23 +25,22 @@ internal abstract record GameError : ResultError
     }
 
     /// <summary>
-    ///     Creates the error for a game process that Windows refused to open.
+    ///     Creates the error for a game process that the memory couldn't open.
     /// </summary>
-    /// <param name="processId">The id of the process.</param>
-    /// <param name="errorCode">The Win32 error code of the failed open.</param>
+    /// <param name="cause">The error of the memory, which ends with the system message of Windows.</param>
     /// <returns>
-    ///     The error.
+    ///     The error, with a hint to run LiveSplit as admin when Windows denied access.
     /// </returns>
-    public static GameError NotOpened(int processId, int errorCode)
+    public static GameError NotOpened(ResultError cause)
     {
-        return errorCode == AccessDenied ? new AccessDeniedError(processId) : new NotOpenedError(processId, errorCode);
+        return cause.Message.EndsWith(_accessDeniedReason, StringComparison.Ordinal) ? new AccessDeniedError(cause) : new NotOpenedError(cause);
     }
 }
 
 file sealed record AccessDeniedError(
-    int ProcessId) : GameError
+    ResultError Cause) : GameError
 {
-    public override string Message => SR.FormatGameAccessDenied(ProcessId);
+    public override string Message => SR.FormatGameAccessDenied(Cause.Message.TrimEnd('.'));
 }
 
 file sealed record NotConnectedError : GameError
@@ -46,8 +49,7 @@ file sealed record NotConnectedError : GameError
 }
 
 file sealed record NotOpenedError(
-    int ProcessId,
-    int ErrorCode) : GameError
+    ResultError Cause) : GameError
 {
-    public override string Message => SR.FormatGameNotOpened(ProcessId, new Win32Exception(ErrorCode).Message);
+    public override string Message => Cause.Message;
 }

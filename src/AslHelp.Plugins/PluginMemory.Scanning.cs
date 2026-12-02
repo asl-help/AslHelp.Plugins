@@ -2,7 +2,6 @@ using AslHelp.Memory;
 using AslHelp.Memory.Scanning;
 using System;
 using System.Collections.Generic;
-using MemoryScan = AslHelp.Memory.Scanning.Scan;
 
 namespace AslHelp.Plugins;
 
@@ -160,7 +159,7 @@ public sealed partial class PluginMemory
 
         var module = MainModule;
 
-        return First(module.Range, pattern, offset, AddressResolver.FromRelative(0, tail))
+        return First(module.Range, pattern, offset, OperandRead.Global(tail))
             ?? throw new InvalidOperationException(SR.FormatScanNotFoundInModule(signature, module.Name));
     }
 
@@ -199,7 +198,7 @@ public sealed partial class PluginMemory
 
         var found = Modules[module];
 
-        return First(found.Range, pattern, offset, AddressResolver.FromRelative(0, tail))
+        return First(found.Range, pattern, offset, OperandRead.Global(tail))
             ?? throw new InvalidOperationException(SR.FormatScanNotFoundInModule(signature, found.Name));
     }
 
@@ -236,7 +235,7 @@ public sealed partial class PluginMemory
         ThrowIfBelowOperand(tail);
         var pattern = ScanPattern.Parse(signature);
 
-        return First(module.Range, pattern, offset, AddressResolver.FromRelative(0, tail))
+        return First(module.Range, pattern, offset, OperandRead.Global(tail))
             ?? throw new InvalidOperationException(SR.FormatScanNotFoundInModule(signature, module.Name));
     }
 
@@ -274,7 +273,7 @@ public sealed partial class PluginMemory
         var range = ToRange(start, size);
         var pattern = ScanPattern.Parse(signature);
 
-        return First(range, pattern, offset, AddressResolver.FromRelative(0, tail))
+        return First(range, pattern, offset, OperandRead.Global(tail))
             ?? throw new InvalidOperationException(SR.FormatScanNotFoundInRange(signature, range.Start, size));
     }
 
@@ -308,7 +307,7 @@ public sealed partial class PluginMemory
 
         var module = MainModule;
 
-        return First(module.Range, pattern, offset, AddressResolver.FromDisplacement(0, tail))
+        return First(module.Range, pattern, offset, OperandRead.Branch(tail))
             ?? throw new InvalidOperationException(SR.FormatScanNotFoundInModule(signature, module.Name));
     }
 
@@ -344,7 +343,7 @@ public sealed partial class PluginMemory
 
         var found = Modules[module];
 
-        return First(found.Range, pattern, offset, AddressResolver.FromDisplacement(0, tail))
+        return First(found.Range, pattern, offset, OperandRead.Branch(tail))
             ?? throw new InvalidOperationException(SR.FormatScanNotFoundInModule(signature, found.Name));
     }
 
@@ -378,7 +377,7 @@ public sealed partial class PluginMemory
         ThrowIfBelowOperand(tail);
         var pattern = ScanPattern.Parse(signature);
 
-        return First(module.Range, pattern, offset, AddressResolver.FromDisplacement(0, tail))
+        return First(module.Range, pattern, offset, OperandRead.Branch(tail))
             ?? throw new InvalidOperationException(SR.FormatScanNotFoundInModule(signature, module.Name));
     }
 
@@ -413,7 +412,7 @@ public sealed partial class PluginMemory
         var range = ToRange(start, size);
         var pattern = ScanPattern.Parse(signature);
 
-        return First(range, pattern, offset, AddressResolver.FromDisplacement(0, tail))
+        return First(range, pattern, offset, OperandRead.Branch(tail))
             ?? throw new InvalidOperationException(SR.FormatScanNotFoundInRange(signature, range.Start, size));
     }
 
@@ -573,7 +572,7 @@ public sealed partial class PluginMemory
         ThrowIfBelowOperand(tail);
         var pattern = ScanPattern.Parse(signature);
 
-        return All(MainModule.Range, pattern, offset, AddressResolver.FromRelative(0, tail));
+        return All(MainModule.Range, pattern, offset, OperandRead.Global(tail));
     }
 
     /// <summary>
@@ -610,7 +609,7 @@ public sealed partial class PluginMemory
         ThrowIfBelowOperand(tail);
         var pattern = ScanPattern.Parse(signature);
 
-        return All(Modules[module].Range, pattern, offset, AddressResolver.FromRelative(0, tail));
+        return All(Modules[module].Range, pattern, offset, OperandRead.Global(tail));
     }
 
     /// <summary>
@@ -647,7 +646,7 @@ public sealed partial class PluginMemory
         ThrowIfBelowOperand(tail);
         var pattern = ScanPattern.Parse(signature);
 
-        return All(module.Range, pattern, offset, AddressResolver.FromRelative(0, tail));
+        return All(module.Range, pattern, offset, OperandRead.Global(tail));
     }
 
     /// <summary>
@@ -685,7 +684,7 @@ public sealed partial class PluginMemory
         var range = ToRange(start, size);
         var pattern = ScanPattern.Parse(signature);
 
-        return All(range, pattern, offset, AddressResolver.FromRelative(0, tail));
+        return All(range, pattern, offset, OperandRead.Global(tail));
     }
 
     /// <summary>
@@ -719,7 +718,7 @@ public sealed partial class PluginMemory
         ThrowIfBelowOperand(tail);
         var pattern = ScanPattern.Parse(signature);
 
-        return All(MainModule.Range, pattern, offset, AddressResolver.FromDisplacement(0, tail));
+        return All(MainModule.Range, pattern, offset, OperandRead.Branch(tail));
     }
 
     /// <summary>
@@ -755,7 +754,7 @@ public sealed partial class PluginMemory
         ThrowIfBelowOperand(tail);
         var pattern = ScanPattern.Parse(signature);
 
-        return All(Modules[module].Range, pattern, offset, AddressResolver.FromDisplacement(0, tail));
+        return All(Modules[module].Range, pattern, offset, OperandRead.Branch(tail));
     }
 
     /// <summary>
@@ -791,7 +790,7 @@ public sealed partial class PluginMemory
         ThrowIfBelowOperand(tail);
         var pattern = ScanPattern.Parse(signature);
 
-        return All(module.Range, pattern, offset, AddressResolver.FromDisplacement(0, tail));
+        return All(module.Range, pattern, offset, OperandRead.Branch(tail));
     }
 
     /// <summary>
@@ -828,7 +827,7 @@ public sealed partial class PluginMemory
         var range = ToRange(start, size);
         var pattern = ScanPattern.Parse(signature);
 
-        return All(range, pattern, offset, AddressResolver.FromDisplacement(0, tail));
+        return All(range, pattern, offset, OperandRead.Branch(tail));
     }
 
     /// <summary>
@@ -984,7 +983,7 @@ public sealed partial class PluginMemory
 
         address = IntPtr.Zero;
 
-        return TryFindModule(null, out var module) && TryFirst(module.Range, pattern, offset, AddressResolver.FromRelative(0, tail), out address);
+        return TryFindModule(null, out var module) && TryFirst(module.Range, pattern, offset, OperandRead.Global(tail), out address);
     }
 
     /// <summary>
@@ -1020,7 +1019,7 @@ public sealed partial class PluginMemory
 
         address = IntPtr.Zero;
 
-        return TryFindModule(module, out var found) && TryFirst(found.Range, pattern, offset, AddressResolver.FromRelative(0, tail), out address);
+        return TryFindModule(module, out var found) && TryFirst(found.Range, pattern, offset, OperandRead.Global(tail), out address);
     }
 
     /// <summary>
@@ -1056,7 +1055,7 @@ public sealed partial class PluginMemory
 
         address = IntPtr.Zero;
 
-        return TryFirst(module.Range, pattern, offset, AddressResolver.FromRelative(0, tail), out address);
+        return TryFirst(module.Range, pattern, offset, OperandRead.Global(tail), out address);
     }
 
     /// <summary>
@@ -1093,7 +1092,7 @@ public sealed partial class PluginMemory
 
         address = IntPtr.Zero;
 
-        return TryFirst(range, pattern, offset, AddressResolver.FromRelative(0, tail), out address);
+        return TryFirst(range, pattern, offset, OperandRead.Global(tail), out address);
     }
 
     /// <summary>
@@ -1126,7 +1125,7 @@ public sealed partial class PluginMemory
 
         address = IntPtr.Zero;
 
-        return TryFindModule(null, out var module) && TryFirst(module.Range, pattern, offset, AddressResolver.FromDisplacement(0, tail), out address);
+        return TryFindModule(null, out var module) && TryFirst(module.Range, pattern, offset, OperandRead.Branch(tail), out address);
     }
 
     /// <summary>
@@ -1161,7 +1160,7 @@ public sealed partial class PluginMemory
 
         address = IntPtr.Zero;
 
-        return TryFindModule(module, out var found) && TryFirst(found.Range, pattern, offset, AddressResolver.FromDisplacement(0, tail), out address);
+        return TryFindModule(module, out var found) && TryFirst(found.Range, pattern, offset, OperandRead.Branch(tail), out address);
     }
 
     /// <summary>
@@ -1196,7 +1195,7 @@ public sealed partial class PluginMemory
 
         address = IntPtr.Zero;
 
-        return TryFirst(module.Range, pattern, offset, AddressResolver.FromDisplacement(0, tail), out address);
+        return TryFirst(module.Range, pattern, offset, OperandRead.Branch(tail), out address);
     }
 
     /// <summary>
@@ -1232,7 +1231,7 @@ public sealed partial class PluginMemory
 
         address = IntPtr.Zero;
 
-        return TryFirst(range, pattern, offset, AddressResolver.FromDisplacement(0, tail), out address);
+        return TryFirst(range, pattern, offset, OperandRead.Branch(tail), out address);
     }
 
     /// <summary>
@@ -1256,7 +1255,7 @@ public sealed partial class PluginMemory
     {
         ThrowIfBelowOperand(tail);
 
-        return (IntPtr)Unwrap(AddressResolver.FromRelative(0, tail)(Remote, (Address)address));
+        return (IntPtr)Remote.ReadRelativeAddress((Address)address, tail).Unwrap();
     }
 
     /// <summary>
@@ -1277,7 +1276,7 @@ public sealed partial class PluginMemory
     {
         ThrowIfBelowOperand(tail);
 
-        return (IntPtr)Unwrap(AddressResolver.FromDisplacement(0, tail)(Remote, (Address)address));
+        return (IntPtr)Remote.ReadDisplacementAddress((Address)address, tail).Unwrap();
     }
 
     // Count the tail from the start of the 4-byte operand, so an instruction can't end before its operand does.
@@ -1293,13 +1292,17 @@ public sealed partial class PluginMemory
     {
         ArgumentOutOfRangeException.ThrowIfNegative(size);
 
-        return new((Address)start, (ulong)size);
+        var first = (Address)start;
+
+        // Search nothing in a range that wraps past the top of the address space, because the region list of the memory
+        // overflows there and the top of the address space doesn't have any memory of the game.
+        return first.Value > ulong.MaxValue - (ulong)size ? new(first, 0) : new(first, (ulong)size);
     }
 
     // Return null without a match, so each caller throws with the place it searched.
-    private IntPtr? First(MemoryRange range, ScanPattern pattern, int offset, AddressResolver? resolver)
+    private IntPtr? First(MemoryRange range, ScanPattern pattern, int offset, OperandRead? operand)
     {
-        using var match = Unwrap(MemoryScan.ScanRegions(Remote, range, pattern)).GetEnumerator();
+        using var match = MemoryScan.ScanRegions(Remote, range, pattern).Unwrap().GetEnumerator();
         if (!match.MoveNext())
         {
             return null;
@@ -1307,17 +1310,17 @@ public sealed partial class PluginMemory
 
         var address = match.Current + offset;
 
-        return (IntPtr)(resolver is null ? address : Unwrap(resolver(Remote, address)));
+        return (IntPtr)(operand is { } read ? read.Read(Remote, address).Unwrap() : address);
     }
 
     // List the readable memory before the 1st match, so a failed list throws at the call and not in the foreach of the
     // script.
-    private IEnumerable<IntPtr> All(MemoryRange range, ScanPattern pattern, int offset, AddressResolver? resolver)
+    private IEnumerable<IntPtr> All(MemoryRange range, ScanPattern pattern, int offset, OperandRead? operand)
     {
-        return Resolve(Unwrap(MemoryScan.ScanRegions(Remote, range, pattern)), offset, resolver);
+        return Resolve(MemoryScan.ScanRegions(Remote, range, pattern).Unwrap(), offset, operand);
     }
 
-    private IEnumerable<IntPtr> Resolve(IEnumerable<Address> matches, int offset, AddressResolver? resolver)
+    private IEnumerable<IntPtr> Resolve(IEnumerable<Address> matches, int offset, OperandRead? operand)
     {
         using var match = matches.GetEnumerator();
 
@@ -1325,18 +1328,18 @@ public sealed partial class PluginMemory
         while (!IsClosed && match.MoveNext())
         {
             var address = match.Current + offset;
-            if (resolver is null)
+            if (operand is not { } read)
             {
                 yield return (IntPtr)address;
             }
-            else if (resolver(Remote, address).TryUnwrap(out var target, out _))
+            else if (read.Read(Remote, address).TryUnwrap(out var target, out _))
             {
                 yield return (IntPtr)target;
             }
         }
     }
 
-    private bool TryFirst(MemoryRange range, ScanPattern pattern, int offset, AddressResolver? resolver, out IntPtr address)
+    private bool TryFirst(MemoryRange range, ScanPattern pattern, int offset, OperandRead? operand, out IntPtr address)
     {
         address = IntPtr.Zero;
         if (IsClosed || !MemoryScan.ScanRegions(Remote, range, pattern).TryUnwrap(out var matches, out _))
@@ -1351,7 +1354,7 @@ public sealed partial class PluginMemory
         }
 
         var found = match.Current + offset;
-        if (resolver is not null && !resolver(Remote, found).TryUnwrap(out found, out _))
+        if (operand is { } read && !read.Read(Remote, found).TryUnwrap(out found, out _))
         {
             return false;
         }
@@ -1359,5 +1362,31 @@ public sealed partial class PluginMemory
         address = (IntPtr)found;
 
         return true;
+    }
+
+    /// <summary>
+    ///     Reads the address that the operand at a match references, like the global of <see cref="ScanGlobal(string, int, int)"/>
+    ///     or the target of <see cref="ScanBranch(string, int, int)"/>.
+    /// </summary>
+    /// <param name="isBranch">Whether the operand is the distance of a call or jump instead of the operand of a global.</param>
+    /// <param name="tail">The number of bytes from the start of the operand to the end of the instruction.</param>
+    private readonly struct OperandRead(
+        bool isBranch,
+        int tail)
+    {
+        public static OperandRead Branch(int tail)
+        {
+            return new(isBranch: true, tail);
+        }
+
+        public static OperandRead Global(int tail)
+        {
+            return new(isBranch: false, tail);
+        }
+
+        public Result<Address> Read(IMemoryReader reader, Address operand)
+        {
+            return isBranch ? reader.ReadDisplacementAddress(operand, tail) : reader.ReadRelativeAddress(operand, tail);
+        }
     }
 }

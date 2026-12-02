@@ -330,7 +330,7 @@ public abstract partial class PluginBase
         var stringType = PluginMemory.ToStringType(type);
         ArgumentNullException.ThrowIfNull(offsets);
 
-        return new(_ticks, new StringWatcher(_ticks, Memory.Remote, length, stringType, (Address)address, PluginMemory.Widen(offsets)), _log!);
+        return new(_ticks, new StringWatcher(_ticks, Memory.Remote, stringType, length, (Address)address, PluginMemory.Widen(offsets)), _log!);
     }
 
     /// <summary>

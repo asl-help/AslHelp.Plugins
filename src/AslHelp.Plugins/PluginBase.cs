@@ -11,7 +11,6 @@ using AslHelp.Plugins.Versions;
 using AslHelp.Plugins.Watching;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -710,15 +709,14 @@ public abstract partial class PluginBase
             return;
         }
 
-        try
+        // Keep the error until the process changes, so each use repeats why the plugin can't read the game.
+        if (RemoteProcessMemory.Open(game, _log!.PluginLogger).TryUnwrap(out var remote, out var error))
         {
-            _memory = new(new RemoteProcessMemory(game));
+            _memory = new(remote);
         }
-        catch (Win32Exception ex)
+        else
         {
-            // Keep the error until the process changes, so each use repeats why the plugin can't read the game.
-            // Skip the name, because a process that exited before the open doesn't have one to read.
-            _openError = GameError.NotOpened(game.Id, ex.NativeErrorCode);
+            _openError = GameError.NotOpened(error);
         }
     }
 

@@ -7,7 +7,6 @@ using LiveSplit.ComponentUtil;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -278,7 +277,7 @@ public sealed class PluginBaseTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(refused?.Message, Does.Contain("process 0."));
+            Assert.That(refused?.Message, Does.Contain("process 0: "));
             Assert.That(attached.Surface, Is.Not.Null);
             Assert.That(engine.Attaches, Is.EqualTo(1));
         }
@@ -297,7 +296,7 @@ public sealed class PluginBaseTests
         Assert.That(
             () => attached.Surface,
             Throws.InvalidOperationException.With.Message.EqualTo(
-                "Can't open process 4. Access is denied. A game that runs as admin needs LiveSplit to run as admin too."));
+                "Couldn't open process 4: Access is denied. A game that runs as admin needs LiveSplit to run as admin too."));
     }
 
     // A Process from GetProcessById loads its name on 1st use, which fails once the process is gone. The admin hint only fits
@@ -333,8 +332,7 @@ public sealed class PluginBaseTests
             Assert.That(plugin.Update, Throws.Nothing);
             Assert.That(
                 () => attached.Surface,
-                Throws.InvalidOperationException.With.Message.Contains($"process {game.Id}. ")
-                    .And.Message.EndsWith(".")
+                Throws.InvalidOperationException.With.Message.Contains($"process {game.Id}: ")
                     .And.Message.Not.Contains("admin"));
         }
     }
@@ -369,7 +367,7 @@ public sealed class PluginBaseTests
 
         plugin.Exit();
 
-        Assert.That(() => engine.Memory!.Read(Address.Zero, new byte[1]), Throws.TypeOf<ObjectDisposedException>());
+        Assert.That(engine.Memory!.Read(Address.Zero, new byte[1]).UnwrapErr().Message, Is.EqualTo("The handle to the process is closed."));
     }
 
     // A new Process object closes the memory of the old one, so the handles don't pile up.
@@ -387,7 +385,7 @@ public sealed class PluginBaseTests
         host.Game = CurrentProcess();
         plugin.Update();
 
-        Assert.That(() => oldMemory.Read(Address.Zero, new byte[1]), Throws.TypeOf<ObjectDisposedException>());
+        Assert.That(oldMemory.Read(Address.Zero, new byte[1]).UnwrapErr().Message, Is.EqualTo("The handle to the process is closed."));
     }
 
     // Shutdown closes the memory and the surface throws after it, like every other member.
@@ -404,7 +402,7 @@ public sealed class PluginBaseTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(() => engine.Memory!.Read(Address.Zero, new byte[1]), Throws.TypeOf<ObjectDisposedException>());
+            Assert.That(engine.Memory!.Read(Address.Zero, new byte[1]).UnwrapErr().Message, Is.EqualTo("The handle to the process is closed."));
             Assert.That(() => attached.Surface, Throws.InvalidOperationException.With.Message.Contains("shutdown {}"));
         }
     }
@@ -427,7 +425,7 @@ public sealed class PluginBaseTests
         {
             Assert.That(() => attached.Surface, Throws.InvalidOperationException.With.Message.Contains("init {}"));
             Assert.That(() => plugin.Watchers["hp"], Throws.TypeOf<KeyNotFoundException>());
-            Assert.That(() => engine.Memory!.Read(Address.Zero, new byte[1]), Throws.TypeOf<ObjectDisposedException>());
+            Assert.That(engine.Memory!.Read(Address.Zero, new byte[1]).UnwrapErr().Message, Is.EqualTo("The handle to the process is closed."));
             Assert.That(host.Game, Is.Not.Null);
         }
     }
@@ -733,15 +731,13 @@ public sealed class PluginBaseTests
 
     private static bool CanOpen(Process process)
     {
-        try
-        {
-            using RemoteProcessMemory memory = new(process);
-            return true;
-        }
-        catch (Win32Exception)
+        if (!RemoteProcessMemory.Open(process).TryUnwrap(out var memory))
         {
             return false;
         }
+
+        memory.Dispose();
+        return true;
     }
 
     private static void RunTicks(

@@ -70,22 +70,20 @@ public sealed class PluginMemoryScanTests
                 .And.Message.EndsWith("in module kernel32.dll.").IgnoreCase);
     }
 
-    // An odd number of digits, 0x bytes and a char that isn't hex aren't a signature, so the message shows the wrong token.
-    [TestCase("AB C", "C")]
-    [TestCase("0x48 0x8B 0x05", "0x48")]
-    [TestCase("48 8B 0G", "0G")]
-    public void Scan_AnInvalidSignature_ThrowsWithTheToken(string signature, string token)
+    // A char that isn't hex is a wildcard, but an odd number of digits isn't a signature, so the message shows the signature.
+    [Test]
+    public void Scan_AnOddNumberOfDigits_ThrowsWithTheSignature()
     {
         var block = _blocks.AllocateZeroed(8);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                () => _plugin!.Memory.Scan(block, 8, signature),
-                Throws.TypeOf<FormatException>().With.Message.StartsWith($"'{token}' in the signature '{signature}'"));
+                () => _plugin!.Memory.Scan(block, 8, "AB C"),
+                Throws.TypeOf<FormatException>().With.Message.StartsWith("'AB C' has an odd number of digits."));
             Assert.That(
-                () => _plugin!.Memory.ScanAll(block, 8, signature),
-                Throws.TypeOf<FormatException>().With.Message.StartsWith($"'{token}' in the signature '{signature}'"));
+                () => _plugin!.Memory.ScanAll(block, 8, "AB C"),
+                Throws.TypeOf<FormatException>().With.Message.StartsWith("'AB C' has an odd number of digits."));
         }
     }
 

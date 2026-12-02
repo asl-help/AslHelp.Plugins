@@ -587,7 +587,7 @@ public sealed partial class PluginMemory
         var stringType = ToStringType(type);
         ArgumentNullException.ThrowIfNull(offsets);
 
-        if (TryEnd(address, offsets, out var end) && Remote.ReadString(end, length, stringType).TryUnwrap(out value, out _))
+        if (TryEnd(address, offsets, out var end) && Remote.ReadFixedString(end, stringType, length).TryUnwrap(out value, out _))
         {
             return true;
         }

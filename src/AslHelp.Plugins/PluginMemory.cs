@@ -506,7 +506,7 @@ public sealed partial class PluginMemory
         var stringType = ToStringType(type);
         ArgumentNullException.ThrowIfNull(offsets);
 
-        return Remote.ReadString(End(address, offsets), length, stringType).Unwrap();
+        return Remote.ReadFixedString(End(address, offsets), stringType, length).Unwrap();
     }
 
     /// <summary>
@@ -788,7 +788,7 @@ public sealed partial class PluginMemory
     {
         return type switch
         {
-            ReadStringType.AutoDetect => StringType.AutoDetect,
+            ReadStringType.AutoDetect => StringType.Auto,
             ReadStringType.ASCII => StringType.Ascii,
             ReadStringType.UTF8 => StringType.Utf8,
             ReadStringType.UTF16 => StringType.Utf16,
@@ -815,12 +815,13 @@ public sealed partial class PluginMemory
 
     private Result<PluginModule> FindMainModule()
     {
-        if (_mainModule is not null)
+        // Skip the kept module once the game process changed, so the read of Remote throws for the old process.
+        if (_mainModule is not null && !IsClosed)
         {
             return _mainModule;
         }
 
-        if (!Remote.GetMainModule().TryUnwrap(out var main, out var error)
+        if (!Remote.MainModule.TryUnwrap(out var main, out var error)
             || !Modules.Find(main.Name).TryUnwrap(out var found, out error))
         {
             return error;

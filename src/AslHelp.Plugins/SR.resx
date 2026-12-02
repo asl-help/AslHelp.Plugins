@@ -25,13 +25,10 @@
     <value>The auto splitter of {0} uses Real Time. Switch the timer to Real Time?</value>
   </data>
   <data name="GameAccessDenied" xml:space="preserve">
-    <value>Can't open process {0}. Access is denied. A game that runs as admin needs LiveSplit to run as admin too.</value>
+    <value>{0}. A game that runs as admin needs LiveSplit to run as admin too.</value>
   </data>
   <data name="GameNotConnected" xml:space="preserve">
     <value>LiveSplit isn't connected to the game. Use the engine in init {} or later.</value>
-  </data>
-  <data name="GameNotOpened" xml:space="preserve">
-    <value>Can't open process {0}. {1}.</value>
   </data>
   <data name="HostFieldNotFound" xml:space="preserve">
     <value>Can't find the field {0}.{1} of type {2}. This LiveSplit version isn't supported.</value>

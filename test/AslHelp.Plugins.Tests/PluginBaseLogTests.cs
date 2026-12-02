@@ -90,6 +90,23 @@ public sealed class PluginBaseLogTests
         }
     }
 
+    // The memory of the game logs through the logger of the plugin, so a failed read shows up under asl-help at the trace level.
+    [Test]
+    public void Memory_AFailedReadAtTheTraceLevel_LogsTheReadUnderAslHelp()
+    {
+        using var game = Process.GetCurrentProcess();
+        _host.Game = game;
+        _plugin!.Initialize(new { logLevel = "trace" });
+
+        bool read = _plugin.Memory.TryRead(out int _, new IntPtr(0x10));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(read, Is.False);
+            Assert.That(_trace!.Texts, Has.One.StartsWith("[trce] [asl-help] read failed: Couldn't read 4 bytes at 0x10"));
+        }
+    }
+
     // off silences the trace sink.
     [Test]
     public void Log_WithLogLevelOff_WritesNothing()
