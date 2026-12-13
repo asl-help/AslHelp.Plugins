@@ -1,0 +1,30 @@
+<Project>
+
+  <PropertyGroup>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!-- Global packages. -->
+  <ItemGroup>
+    <GlobalPackageReference Include="Meziantou.Polyfill" Version="1.0.174" />
+    <GlobalPackageReference Include="Microsoft.CodeAnalysis.ResxSourceGenerator" Version="5.0.0-1.25277.114" />
+    <GlobalPackageReference Include="MinVer" Version="8.0.0" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <MeziantouPolyfill_IncludedPolyfills>
+      M:System.ArgumentNullException.ThrowIfNull(System.Object,System.String);
+      M:System.ArgumentOutOfRangeException.ThrowIfNegative``1(;
+      M:System.Convert.ToHexStringLower(System.Byte[]);
+      M:System.Convert.ToHexStringLower(System.Byte[],System.Int32,System.Int32);
+      T:System.Diagnostics.CodeAnalysis.AllowNullAttribute;
+      T:System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute;
+      T:System.Diagnostics.CodeAnalysis.NotNullAttribute;
+      T:System.Diagnostics.CodeAnalysis.NotNullWhenAttribute;
+      T:System.Runtime.CompilerServices.CallerArgumentExpressionAttribute;
+      T:System.Runtime.CompilerServices.IsExternalInit;
+    </MeziantouPolyfill_IncludedPolyfills>
+  </PropertyGroup>
+
+</Project>
