@@ -5,6 +5,31 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
+  <!-- AslHelp packages. -->
+  <ItemGroup>
+    <PackageVersion Include="AslHelp.Engines" Version="1.0.0-preview.3" />
+    <PackageVersion Include="AslHelp.Logging" Version="1.0.0-preview.2" />
+    <PackageVersion Include="AslHelp.Memory" Version="1.0.0-preview.3" />
+    <PackageVersion Include="AslHelp.Memory.Remote" Version="1.0.0-preview.3" />
+    <PackageVersion Include="AslHelp.Options" Version="1.0.0-preview.2" />
+    <PackageVersion Include="AslHelp.Results" Version="1.0.0-preview.2" />
+  </ItemGroup>
+
+  <!-- Shared package versions. -->
+  <ItemGroup>
+    <PackageVersion Include="System.Memory" Version="4.6.3" />
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
+  </ItemGroup>
+
+  <!-- Test package versions. -->
+  <ItemGroup>
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="NUnit" Version="5.0.0" />
+    <PackageVersion Include="NUnit.Analyzers" Version="4.15.0" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="6.3.1" />
+  </ItemGroup>
+
   <!-- Global packages. -->
   <ItemGroup>
     <GlobalPackageReference Include="Meziantou.Polyfill" Version="1.0.174" />
