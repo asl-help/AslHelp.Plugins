@@ -268,7 +268,7 @@ A watcher finds its module once, so a module that isn't loaded yet fails in the 
 | `ReadGlobal(address)` | the global that an instruction like `48 8B 05` points at, with `address` at its 4-byte operand |
 | `ReadBranch(address)` | the target of a call or jump like `E8`, with `address` at its operand |
 
-The Global and Branch calls take the number of bytes of the instruction after its 4-byte operand as a last argument, like 1 for `cmp byte [rip + 0x100], 1` (`80 3D ?? ?? ?? ?? 01`). Leave the argument out when the operand ends the instruction. On x86 the operand of a global is the address itself.
+The Global and Branch calls take the number of bytes of the instruction after its 4-byte operand as a last argument, like 1 for `cmp byte [rip + 0x100], 1` (`80 3D ?? ?? ?? ?? 01`). Leave the argument out when the operand ends the instruction. A Global or Branch scan skips a match whose operand doesn't read and goes on to the next match. On x86 the operand of a global is the address itself.
 
 `Write(100, path)` and `WriteArray(new byte[] { 0x90, 0x90 }, path)` write a value or the values at the end of a path.
 
