@@ -8,6 +8,7 @@
   <!-- AslHelp packages. -->
   <ItemGroup>
     <PackageVersion Include="AslHelp.Engines" Version="1.0.0-preview.3" />
+    <PackageVersion Include="AslHelp.Engines.Unreal" Version="1.0.0-preview.3" />
     <PackageVersion Include="AslHelp.Logging" Version="1.0.0-preview.2" />
     <PackageVersion Include="AslHelp.Memory" Version="1.0.0-preview.3" />
     <PackageVersion Include="AslHelp.Memory.Remote" Version="1.0.0-preview.3" />
@@ -17,6 +18,7 @@
 
   <!-- Shared package versions. -->
   <ItemGroup>
+    <PackageVersion Include="ILRepack.Lib.MSBuild.Task" Version="2.0.48" />
     <PackageVersion Include="System.Memory" Version="4.6.3" />
     <PackageVersion Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
