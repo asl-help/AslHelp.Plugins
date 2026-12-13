@@ -1262,7 +1262,8 @@ public sealed partial class PluginMemory
         return (IntPtr)Remote.ReadDisplacementAddress((Address)address, tail).Unwrap();
     }
 
-    // Check the tail before AslHelp.Memory does, so the exception has the parameter of the script call.
+    // Check the tail in BranchStep and GlobalStep before AslHelp.Memory does, so the exception has the parameter of the
+    // script call.
     private static IScanStep<IMemory> BranchStep(int tail)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tail);
@@ -1270,7 +1271,6 @@ public sealed partial class PluginMemory
         return ScanStep.Displacement(trailing: tail);
     }
 
-    // Check the tail before AslHelp.Memory does, so the exception has the parameter of the script call.
     private static IScanStep<IMemory> GlobalStep(int tail)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tail);

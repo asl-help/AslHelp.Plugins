@@ -412,8 +412,7 @@ public sealed class PluginMemoryScanTests
         }
     }
 
-    // Every Global and Branch form throws with the parameter tail of the script call, also before a missing module and at the
-    // call of a ScanAll form.
+    // A negative tail throws for the tail in every Global and Branch form, also for a missing module and a ScanAll form.
     [TestCase(-1)]
     [TestCase(int.MinValue)]
     public void GlobalAndBranchForms_ANegativeTail_ThrowForTheTail(int tail)
