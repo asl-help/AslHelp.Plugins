@@ -14,6 +14,15 @@ If `just check` doesn't find the runtime, set `DOTNET_ROOT` to the .NET install,
 
 The libraries in `src/` and their tests target `net4.8.1`, because LiveSplit runs scripts on .NET Framework 4.8.1. Build and test on Windows.
 
+After a clone, get the LiveSplit submodule and the 2 submodules LiveSplit needs to build:
+
+```sh
+git submodule update --init lib/LiveSplit
+git -C lib/LiveSplit submodule update --init lib/SpeedrunComSharp components/LiveSplit.ScriptableAutoSplit
+```
+
+`just format` and `just check` leave out `lib`, because LiveSplit keeps its own format.
+
 Restore only uses nuget.org, because `nuget.config` clears the feeds and the package source mapping of any `nuget.config` in a parent folder.
 
 ## Rules
@@ -25,5 +34,6 @@ Restore only uses nuget.org, because `nuget.config` clears the feeds and the pac
 
 ## Layout
 
+- `lib/LiveSplit`: the LiveSplit submodule the plugins compile against.
 - `eng/CheckEncoding.cs`: checks the encoding and the line endings. Don't change it in this repo only.
 - A new project also goes into `AslHelp.Plugins.slnx`.
