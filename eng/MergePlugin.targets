@@ -1,0 +1,67 @@
+<Project>
+
+  <!--
+    Merges a plugin and every dll it copies to its output into $(PluginsPath)/$(AssemblyName).dll, with a merged pdb next to it.
+    A script loads that file from bytes. An assembly loaded from bytes only finds its references next to LiveSplit.exe,
+    so the LiveSplitAssembly items stay out.
+    The ILRepack package imports this file in a project with MergePlugin set. A file at this path also turns off the target
+    of the package that merges every dll of a Release build.
+  -->
+
+  <!--
+    dynamic doesn't bind members of an internal type, so a type a script uses has to stay public. ILRepack keeps a type public
+    when a public member of a public type uses it, which covers the plugin, its watchers, Memory, Settings and Timer.
+    A type that a script only gets as an object, like the delegate in vars.LogFormat or a struct member of current,
+    needs a MergePluginPublicType item here with a regex on its full name.
+  -->
+  <ItemGroup>
+    <MergePluginPublicType Include="^AslHelp\.Plugins\.Logging\.LogFormatWriter$" />
+    <MergePluginPublicType Include="^AslHelp\.Plugins\.Members\." />
+  </ItemGroup>
+
+  <!--
+    LiveSplit ships these next to LiveSplit.exe and the plugin uses the copies LiveSplit loaded.
+    Change the list when the master branch of LiveSplit changes them.
+    LiveSplit.Core, LiveSplit.View and LiveSplit.ScriptableAutoSplit aren't in the list, because the build doesn't copy them.
+  -->
+  <ItemGroup>
+    <LiveSplitAssembly Include="Microsoft.Bcl.AsyncInterfaces.dll" />
+    <LiveSplitAssembly Include="System.Buffers.dll" />
+    <LiveSplitAssembly Include="System.IO.Pipelines.dll" />
+    <LiveSplitAssembly Include="System.Memory.dll" />
+    <LiveSplitAssembly Include="System.Numerics.Vectors.dll" />
+    <LiveSplitAssembly Include="System.Runtime.CompilerServices.Unsafe.dll" />
+    <LiveSplitAssembly Include="System.Text.Encodings.Web.dll" />
+    <LiveSplitAssembly Include="System.Text.Json.dll" />
+    <LiveSplitAssembly Include="System.Threading.Tasks.Extensions.dll" />
+  </ItemGroup>
+
+  <!-- Collect the inputs in a target of their own, because MergePlugin reads its Inputs before its body runs. -->
+  <Target Name="CollectMergePluginInputs">
+    <ItemGroup>
+      <MergePluginInput Include="$(OutDir)/$(TargetFileName)" />
+      <MergePluginInput
+        Include="@(ReferenceCopyLocalPaths)"
+        Condition="'%(Extension)' == '.dll' and '%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == ''" />
+      <MergePluginInput Remove="@(LiveSplitAssembly)" MatchOnMetadata="Filename" />
+      <MergePluginLibraryFolder Include="@(ReferencePath->'%(RootDir)%(Directory)'->Distinct())" />
+    </ItemGroup>
+  </Target>
+
+  <Target
+    Name="MergePlugin"
+    AfterTargets="Build"
+    DependsOnTargets="CollectMergePluginInputs"
+    Inputs="@(MergePluginInput);$(MSBuildAllProjects)"
+    Outputs="$(PluginsPath)/$(TargetFileName);$(PluginsPath)/$(TargetName).pdb">
+    <ILRepack
+      DebugInfo="true"
+      InputAssemblies="@(MergePluginInput)"
+      Internalize="true"
+      InternalizeExclude="@(MergePluginPublicType)"
+      LibraryPath="@(MergePluginLibraryFolder)"
+      OutputFile="$(PluginsPath)/$(TargetFileName)"
+      TargetKind="Dll" />
+  </Target>
+
+</Project>
