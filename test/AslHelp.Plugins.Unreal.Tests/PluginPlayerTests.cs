@@ -174,20 +174,21 @@ public sealed class PluginPlayerTests
         }
     }
 
-    // The path checks a step against the objects the game has at that moment, so once FixtureData reads the typo fails at the line.
+    // A step doesn't read the game, so the misspelled member only fails when Read reaches it.
     [Test]
-    public void GWorld_AMisspelledMember_ThrowsWithTheClassAndTheMember()
+    public void Read_AMisspelledMember_ThrowsWithTheClassAndTheMember()
     {
         using var player = FixturePlayer.Lock();
         dynamic plugin = Init(player);
         plugin.Watchers["intValue"] = plugin.Unreal.GWorld.AuthorityGameMode.FixtureData.IntValue;
         var current = Update(1);
         var data = plugin.Unreal.GWorld.AuthorityGameMode.FixtureData;
+        var typo = data.Hpp;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(current["intValue"], Is.EqualTo(1337));
-            Assert.That(() => data.Hpp, Throws.InvalidOperationException.With.Message.Contains("FixtureData").And.Message.Contains("Hpp"));
+            Assert.That(() => plugin.Read(typo), Throws.InvalidOperationException.With.Message.Contains("FixtureData").And.Message.Contains("Hpp"));
         }
     }
 

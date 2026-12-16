@@ -197,7 +197,7 @@ public sealed class LiveSplitTests
         Assert.That(_lines, Has.One.EndsWith(HpChangedLine), Describe);
     }
 
-    // FixtureData is there in init {}, so the misspelled member throws at its line with the class and the member.
+    // Read of the misspelled member in init {} throws with the class and the member, because FixtureData is there by then.
     [Test]
     public void Script_MisspellsAMember_ThrowsInInitWithTheReason()
     {
@@ -418,7 +418,7 @@ public sealed class LiveSplitTests
 
                 try
                 {
-                    var typo = data.Hpp;
+                    vars.Helper.Read(data.Hpp);
                 }
                 catch (InvalidOperationException ex)
                 {
