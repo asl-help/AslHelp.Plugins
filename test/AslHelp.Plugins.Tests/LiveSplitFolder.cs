@@ -42,6 +42,10 @@ internal static class LiveSplitFolder
     public static void Copy(string build, string target)
     {
         CopyFolder(build, target);
+
+        // Write an empty auto splitter list because LiveSplit shows a download dialog in the constructor of its window when
+        // the list is missing or older than 2 hours. The scripts already run while that dialog is open, before the window exists.
+        File.WriteAllText(Path.Combine(target, "LiveSplit.AutoSplitters.xml"), "<AutoSplitters />");
     }
 
     /// <summary>
