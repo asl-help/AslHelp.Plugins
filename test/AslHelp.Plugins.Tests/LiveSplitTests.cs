@@ -13,7 +13,8 @@ namespace AslHelp.Plugins.Tests;
 
 public sealed class LiveSplitTests
 {
-    // The 2nd script calls Initialize() in its 1st update {} without a catch, so LiveSplit writes this error line.
+    // LiveSplit writes this error line because the 2nd script calls Initialize() in its 1st update {} without a catch. The
+    // message and its frames follow on the same line, because the log file writes the line breaks of a message as \r\n.
     private const string ErrorLine = "[fail] [Live] Exception thrown: 'System.InvalidOperationException' in 'update' method:";
 
     // The 2nd script writes this line to its log file in startup {}. The file is at the trace level, so the action and the
@@ -187,7 +188,7 @@ public sealed class LiveSplitTests
     [Test]
     public void Script_ThrowsPastThePlugin_LogsTheFramesOfThePlugin()
     {
-        string error = string.Join("\n", _logLines.SkipWhile(static line => !line.EndsWith(ErrorLine, StringComparison.Ordinal)));
+        string error = _logLines.FirstOrDefault(static line => line.Contains(ErrorLine, StringComparison.Ordinal)) ?? "";
 
         using (Assert.EnterMultipleScope())
         {
@@ -282,7 +283,7 @@ public sealed class LiveSplitTests
             bool done = _lines.Contains(StartLine)
                 && _liveLines.Contains(TimerLine)
                 && _logLines.Any(static line => line.Contains(LogLine, StringComparison.Ordinal))
-                && _logLines.Any(static line => line.EndsWith(ErrorLine, StringComparison.Ordinal))
+                && _logLines.Any(static line => line.Contains(ErrorLine, StringComparison.Ordinal))
                 && _targetLines.Any(static line => line.EndsWith(TargetLine, StringComparison.Ordinal));
             if (done || process.HasExited || clock.Elapsed > _timeout)
             {
