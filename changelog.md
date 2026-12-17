@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [1.0.0-preview.1] - 2026-12-17
+
 ### Added
 - `AslHelp.Plugins` with `PluginBase`. Every engine plugin derives from it. A script calls `Initialize`, `Update`, `Load`, `Exit` and `Shutdown` in its actions and sets `Game` to `null` to make LiveSplit look for the process again.
 - `PluginBase.Watchers` (`WatcherRegistry`) keeps the watchers of a script by name. It takes a LiveSplit watcher or an `IWatcherSource` and returns LiveSplit watchers. `Update()` updates them in 1 round and `MapTo(current)` writes every value into `current`. A watcher that throws doesn't stop the round. `Update()` throws the 1st exception again once every watcher updated. It also has `ResetAll()` like a LiveSplit `MemoryWatcherList`.
@@ -31,4 +33,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `PluginBase.ScriptFolder` returns the folder of the script to an engine plugin.
 - The plugins build on AslHelp.Memory and AslHelp.Engines 1.0.0-preview.3, AslHelp.Results, AslHelp.Logging and AslHelp.Options 1.0.0-preview.2 and System.Text.Json 10.0.16.
 
-[Unreleased]: https://github.com/asl-help/AslHelp.Plugins/commits/main
+[Unreleased]: https://github.com/asl-help/AslHelp.Plugins/compare/1.0.0-preview.1...HEAD
+[1.0.0-preview.1]: https://github.com/asl-help/AslHelp.Plugins/releases/tag/1.0.0-preview.1
