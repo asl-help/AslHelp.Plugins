@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net4.8.1</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(SrcPath)/AslHelp.Plugins.Plain/AslHelp.Plugins.Plain.csproj" />
+    <ProjectReference Include="$(LiveSplitPath)/src/LiveSplit.Core/LiveSplit.Core.csproj" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit.Analyzers" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+
+  <!-- Share the fakes and the LiveSplit helper of the base tests. -->
+  <ItemGroup>
+    <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/FakeScriptHost.cs" Link="FakeScriptHost.cs" />
+    <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/FakeScriptTimer.cs" Link="FakeScriptTimer.cs" />
+    <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/LiveSplitFolder.cs" Link="LiveSplitFolder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(RootPath)/schemas/plugin-options.schema.json" Link="plugin-options.schema.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Copy the merged plugin into merged/, because the project reference puts the unmerged asl-help-plain.dll at the top. -->
+  <ItemGroup>
+    <None Include="$(PluginsPath)/asl-help-plain.dll" Link="merged/asl-help-plain.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PluginsPath)/asl-help-plain.pdb" Link="merged/asl-help-plain.pdb" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
