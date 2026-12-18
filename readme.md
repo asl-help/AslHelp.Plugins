@@ -4,7 +4,7 @@ This repo contains the plugins that a LiveSplit script loads to read a game's me
 
 ## Script
 
-Each engine plugin is 1 dll. Copy it into LiveSplit's `Components` folder without the `.dll` extension, like `Components/asl-help-unreal`. It has a `Plugin` type in it. A script uses it like this:
+Each plugin is 1 dll. Copy it into LiveSplit's `Components` folder without the `.dll` extension, like `Components/asl-help-unreal`. It has `Plugin` in it. A script uses it like this:
 
 ```cs
 startup
@@ -95,6 +95,37 @@ To debug the plugin, copy its `.pdb` next to it and pass both files. An exceptio
 vars.Helper = Assembly.Load(
     File.ReadAllBytes("Components/asl-help-unreal"),
     File.ReadAllBytes("Components/asl-help-unreal.pdb")).CreateInstance("Plugin");
+```
+
+## Plain
+
+`asl-help-plain` is the plugin for a game without an engine plugin. It doesn't read any engine, so it doesn't have a surface like `Unreal`. Everything else on this page works the same: the watchers, `Memory`, the versions, the files, the options, the settings, the logs and the timer. Its options file points `"$schema"` at `schemas/plugin-options.schema.json`.
+
+```cs
+state("Game") { }
+
+startup
+{
+    vars.AslHelp = Assembly.Load(File.ReadAllBytes("Components/asl-help-plain")).CreateInstance("Plugin");
+    vars.AslHelp.Initialize();
+}
+
+init
+{
+    vars.AslHelp.Watchers["hp"] = vars.AslHelp.Watch<int>(0x1234, 0x10);
+    vars.AslHelp.Load();
+}
+
+update
+{
+    vars.AslHelp.Update();
+    vars.AslHelp.Watchers.MapTo(current);
+}
+
+shutdown
+{
+    vars.AslHelp.Shutdown();
+}
 ```
 
 ## Unreal
@@ -383,7 +414,7 @@ A parent comes before its children and an id can only be added once. A parent ca
 
 ## Libraries
 
-`AslHelp.Plugins` is the base the engine plugins build on. An engine plugin derives from `PluginBase` and attaches its own surface through `IEngine<TSurface>` and `AttachedEngine<TSurface>`. It adds its own options with `AddOptions<TOptions>()` in its constructor and reads them from the returned part after `Initialize`. The surface attaches on the 1st use per game process and throws until the attach works, so `init {}` runs again until the game is ready.
+`AslHelp.Plugins` is the base every plugin builds on. An engine plugin derives from `PluginBase` and attaches its own surface through `IEngine<TSurface>` and `AttachedEngine<TSurface>`. It adds its own options with `AddOptions<TOptions>()` in its constructor and reads them from the returned part after `Initialize`. The surface attaches on the 1st use per game process and throws until the attach works, so `init {}` runs again until the game is ready.
 
 `AslHelp.Plugins.Members` lets a script write the paths of an engine library as code. `new MemberChain(path)` takes any `IMemberPath` of [AslHelp.Engines](https://github.com/asl-help/AslHelp.Engines) and gives `root.A.B`, `[2]`, `["key"]` and `.Count`. A script assigns a chain to `Watchers["name"]` or passes it to `Watch` or `Read`. `DynamicMembers` is the base for any other value whose members a script writes by name, like a package whose classes are its members. `StructMembers` gives the members of a `StructValue` by name. A struct value or an `Address` that reaches a script through `current` or a member of `DynamicMembers` turns into `StructMembers` or an `IntPtr`, also inside an array, a set or a map. A surface gives an `Address` to a script as `(IntPtr)address`. An engine plugin writes a warning under `[asl-help]` with the protected `Log(LogLevel, value)`.
 

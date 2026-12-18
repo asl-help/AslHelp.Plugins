@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+- `AslHelp.Plugins.Plain` (`asl-help-plain`) is the plugin for a game without an engine plugin. It has the memory, the watchers, the scans, the versions, the files, the options, the settings, the logs and the timer of `PluginBase`. A script loads it with `Assembly.Load(File.ReadAllBytes("Components/asl-help-plain"))`.
+
 ## [1.0.0-preview.1] - 2026-12-17
 
 ### Added

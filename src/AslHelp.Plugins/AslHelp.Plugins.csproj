@@ -6,7 +6,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="asl-help-plain" />
     <InternalsVisibleTo Include="asl-help-unreal" />
+    <InternalsVisibleTo Include="AslHelp.Plugins.Plain.Tests" />
     <InternalsVisibleTo Include="AslHelp.Plugins.Unreal.Tests" />
   </ItemGroup>
 
