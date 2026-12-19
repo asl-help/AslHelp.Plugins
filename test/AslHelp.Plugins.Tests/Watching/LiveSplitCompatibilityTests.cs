@@ -32,9 +32,9 @@ public sealed class LiveSplitCompatibilityTests
         _blocks.Dispose();
     }
 
-    // A list of the script never calls Helper.Update(), so each UpdateAll reads every plugin watcher and gets each change.
+    // A list of the script never calls PluginBase.Update(), so each UpdateAll reads every plugin watcher and gets each change.
     [Test]
-    public void UpdateAll_AMixedListWithoutHelperUpdate_GetsEveryChange()
+    public void UpdateAll_AMixedListWithoutPluginUpdate_GetsEveryChange()
     {
         var number = _blocks.Allocate(BitConverter.GetBytes(5));
         var text = _blocks.Allocate([.. Encoding.UTF8.GetBytes("hp"), 0]);

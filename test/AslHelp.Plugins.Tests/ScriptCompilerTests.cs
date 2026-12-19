@@ -272,7 +272,7 @@ public sealed class ScriptCompilerTests
     }
 
     // A script list takes a chain watcher of the plugin, a pointer watcher of the plugin and a watcher of LiveSplit. The name finds
-    // each, OnChanged binds on the cast and Helper.Watchers takes a LiveSplit watcher too.
+    // each, OnChanged binds on the cast and PluginBase.Watchers takes a LiveSplit watcher too.
     [Test]
     public void Script_CompiledAsCSharp5_MixesPluginAndLiveSplitWatchersInOneList()
     {

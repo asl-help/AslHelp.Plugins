@@ -280,9 +280,9 @@ public sealed class PluginWatcherTests
         }
     }
 
-    // A list of the script updates without Helper.Update(), so each update is 1 fresh read.
+    // A list of the script updates without PluginBase.Update(), so each update is 1 fresh read.
     [Test]
-    public void Update_TwiceOutsideHelperUpdate_ReadsTwice()
+    public void Update_TwiceOutsidePluginUpdate_ReadsTwice()
     {
         FakeWatcherSource<int> source = new(1);
         var watcher = _plugin!.Watch(source);
@@ -293,9 +293,9 @@ public sealed class PluginWatcherTests
         Assert.That(source.Created[0].Reads, Is.EqualTo(2));
     }
 
-    // Helper.Update() updates every watcher of Helper.Watchers with 1 read each.
+    // PluginBase.Update() updates every watcher of PluginBase.Watchers with 1 read each.
     [Test]
-    public void HelperUpdate_AWatcherOfHelperWatchers_ReadsOnce()
+    public void PluginUpdate_AWatcherOfPluginWatchers_ReadsOnce()
     {
         FakeWatcherSource<int> source = new(1);
         _plugin!.Watchers["hp"] = source;
@@ -305,9 +305,9 @@ public sealed class PluginWatcherTests
         Assert.That(source.Created[0].Reads, Is.EqualTo(1));
     }
 
-    // An update after Helper.Update() in the same cycle doesn't read again, so Changed keeps the value of the round.
+    // An update after PluginBase.Update() in the same cycle doesn't read again, so Changed keeps the value of the round.
     [Test]
-    public void Update_AfterHelperUpdateInTheSameCycle_DoesntReadAgainAndKeepsChanged()
+    public void Update_AfterPluginUpdateInTheSameCycle_DoesntReadAgainAndKeepsChanged()
     {
         FakeWatcherSource<int> source = new(1);
         _plugin!.Watchers["hp"] = source;
@@ -327,9 +327,9 @@ public sealed class PluginWatcherTests
         }
     }
 
-    // The watchers of Helper.Watchers read on 1 tick per round. A watcher of a script list gets a tick of its own on each update.
+    // The watchers of PluginBase.Watchers read on 1 tick per round. A watcher of a script list gets a tick of its own on each update.
     [Test]
-    public void HelperUpdate_TwoSourcesWithTheSameTick_ShareTheTick()
+    public void PluginUpdate_TwoSourcesWithTheSameTick_ShareTheTick()
     {
         TickSource source = new();
         _plugin!.Watchers["a"] = source;

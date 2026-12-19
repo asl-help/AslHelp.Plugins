@@ -56,9 +56,9 @@ public sealed class TickCounterTests
         Assert.That((first, second), Is.EqualTo((true, false)));
     }
 
-    // init {} can call Helper.Update() once and update {} only UpdateAll, so the watcher doesn't stay at the value of that round.
+    // init {} can call PluginBase.Update() once and update {} only UpdateAll, so the watcher doesn't stay at the value of that round.
     [Test]
-    public void UpdateAll_AfterASingleHelperUpdate_GetsTheNewValue()
+    public void UpdateAll_AfterASinglePluginUpdate_GetsTheNewValue()
     {
         FakeWatcherSource<int> source = new(1);
         _plugin!.Watchers["hp"] = source;
@@ -75,9 +75,9 @@ public sealed class TickCounterTests
         Assert.That(watcher.Current, Is.EqualTo(2));
     }
 
-    // Helper.Update() and then UpdateAll on every tick still read once per tick.
+    // PluginBase.Update() and then UpdateAll on every tick still read once per tick.
     [Test]
-    public void UpdateAll_AfterHelperUpdateOnEveryTick_ReadsOncePerTick()
+    public void UpdateAll_AfterPluginUpdateOnEveryTick_ReadsOncePerTick()
     {
         const int Ticks = 100;
 

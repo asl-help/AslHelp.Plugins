@@ -46,7 +46,7 @@ internal sealed class TickCounter : ITickCounter
     {
         if (round == _round)
         {
-            // Skip only the 1st update after the round, so a script that stops calling Helper.Update() still gets new values.
+            // Skip only the 1st update after the round, so a script that stops calling PluginBase.Update() still gets new values.
             if (!_inRound)
             {
                 round = -1;

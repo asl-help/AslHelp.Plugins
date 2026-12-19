@@ -9,34 +9,34 @@ Each plugin is 1 dll. Copy it into LiveSplit's `Components` folder without the `
 ```cs
 startup
 {
-    vars.Helper = Assembly.Load(File.ReadAllBytes("Components/asl-help-unreal")).CreateInstance("Plugin");
-    vars.Helper.Initialize("game.jsonc");
-    vars.Helper.Settings.Add(new Dictionary<string, string> { { "start", "Start on the 1st level" } });
-    vars.Helper.AlertLoadless();
+    vars.AslHelp = Assembly.Load(File.ReadAllBytes("Components/asl-help-unreal")).CreateInstance("Plugin");
+    vars.AslHelp.Initialize("game.jsonc");
+    vars.AslHelp.Settings.Add(new Dictionary<string, string> { { "start", "Start on the 1st level" } });
+    vars.AslHelp.AlertLoadless();
 }
 
 init
 {
-    vars.Helper.Watchers["hp"] = vars.Helper.Unreal.GWorld.AuthorityGameMode.Stats.Hp;
-    vars.Helper.Watchers["lives"] = vars.Helper.Watch<int>(0x1234, 0x10);
-    vars.Helper.Load();
+    vars.AslHelp.Watchers["hp"] = vars.AslHelp.Unreal.GWorld.AuthorityGameMode.Stats.Hp;
+    vars.AslHelp.Watchers["lives"] = vars.AslHelp.Watch<int>(0x1234, 0x10);
+    vars.AslHelp.Load();
 }
 
 update
 {
-    vars.Helper.Update();
-    vars.Helper.Watchers.MapTo(current);
+    vars.AslHelp.Update();
+    vars.AslHelp.Watchers.MapTo(current);
     vars.Log("hp: " + current.hp);
 }
 
 exit
 {
-    vars.Helper.Exit();
+    vars.AslHelp.Exit();
 }
 
 shutdown
 {
-    vars.Helper.Shutdown();
+    vars.AslHelp.Shutdown();
 }
 ```
 
@@ -51,21 +51,21 @@ shutdown
 | `Shutdown()` | `shutdown {}` | Does the same as `Exit()` and stops every later game read. |
 | `Game = null` | any action | Makes LiveSplit look for the process again and run `init {}` again, like for a launcher with the game's name. Return right after it. |
 
-`vars.Helper.Watchers` keeps the watchers of the script by name. It takes a chain, a watcher of the plugin or a plain LiveSplit watcher. `vars.Helper.Watchers["hp"]` gives back a LiveSplit watcher, also for a chain, so every watcher works like in any script:
+`vars.AslHelp.Watchers` keeps the watchers of the script by name. It takes a chain, a watcher of the plugin or a plain LiveSplit watcher. `vars.AslHelp.Watchers["hp"]` gives back a LiveSplit watcher, also for a chain, so every watcher works like in any script:
 
 - `Current`, `Old`, `Changed`, `Enabled`, `UpdateInterval` and `Reset()`.
 - `OnChanged` after a cast to `MemoryWatcher<int>` or `StringWatcher`.
 - `FailAction`: `SetZeroOrNull` (default for a chain or a watcher of the plugin) sets 0 or `null` when a read fails, `DontUpdate` keeps the last value. A plain LiveSplit watcher keeps its own default, `DontUpdate`.
 - `Current` is 0 or `null` until the 1st read that works.
 
-`Watchers` also has `ResetAll()` like a LiveSplit list, `Count` and `foreach` in the order of the 1st set. Only `vars.Helper.Update()` updates them. When a watcher throws, the other watchers still update and `Update()` throws its error after them. Setting a name again replaces its watcher. The plugin also removes the watchers when the game process changes, so a script without `Exit()` still works.
+`Watchers` also has `ResetAll()` like a LiveSplit list, `Count` and `foreach` in the order of the 1st set. Only `vars.AslHelp.Update()` updates them. When a watcher throws, the other watchers still update and `Update()` throws its error after them. Setting a name again replaces its watcher. The plugin also removes the watchers when the game process changes, so a script without `Exit()` still works.
 
-The watchers of the plugin also work in a LiveSplit `MemoryWatcherList` of the script, next to the watchers of LiveSplit. `Watch(chain)` gives the watcher of a chain for such a list. Each `Update` of a plugin watcher is 1 read, so a script with its own list doesn't need `vars.Helper.Update()`:
+The watchers of the plugin also work in a LiveSplit `MemoryWatcherList` of the script, next to the watchers of LiveSplit. `Watch(chain)` gives the watcher of a chain for such a list. Each `Update` of a plugin watcher is 1 read, so a script with its own list doesn't need `vars.AslHelp.Update()`:
 
 ```cs
 init
 {
-    var hp = vars.Helper.Watch(vars.Helper.Unreal.GWorld.AuthorityGameMode.Stats.Hp);
+    var hp = vars.AslHelp.Watch(vars.AslHelp.Unreal.GWorld.AuthorityGameMode.Stats.Hp);
     hp.Name = "hp";
     vars.Watchers = new MemoryWatcherList
     {
@@ -85,14 +85,14 @@ split
 }
 ```
 
-Chains in `vars.Helper.Watchers` read the start they share once per update. Chains in a list of the script read it once each. A watcher that `vars.Helper.Update()` updated ignores the next `UpdateAll(game)`, so a watcher in `Watchers` and in a list of the script doesn't read twice in 1 tick.
+Chains in `vars.AslHelp.Watchers` read the start they share once per update. Chains in a list of the script read it once each. A watcher that `vars.AslHelp.Update()` updated ignores the next `UpdateAll(game)`, so a watcher in `Watchers` and in a list of the script doesn't read twice in 1 tick.
 
 A load from bytes doesn't keep the file open, so a new build can replace it while LiveSplit runs. Each script gets its own copy of the plugin. Leave the extension off, because LiveSplit loads every `Components/*.dll` when it starts and keeps those files open until you close it.
 
 To debug the plugin, copy its `.pdb` next to it and pass both files. An exception from the plugin then shows the file and line of the plugin's source.
 
 ```cs
-vars.Helper = Assembly.Load(
+vars.AslHelp = Assembly.Load(
     File.ReadAllBytes("Components/asl-help-unreal"),
     File.ReadAllBytes("Components/asl-help-unreal.pdb")).CreateInstance("Plugin");
 ```
@@ -137,27 +137,27 @@ state("Game-Win64-Shipping") { }
 
 startup
 {
-    vars.Helper = Assembly.Load(File.ReadAllBytes("Components/asl-help-unreal")).CreateInstance("Plugin");
-    vars.Helper.Initialize();
+    vars.AslHelp = Assembly.Load(File.ReadAllBytes("Components/asl-help-unreal")).CreateInstance("Plugin");
+    vars.AslHelp.Initialize();
 }
 
 init
 {
-    var stats = vars.Helper.Unreal.GWorld.AuthorityGameMode.Stats;
-    vars.Helper.Watchers["hp"] = stats.Hp;
-    vars.Helper.Watchers["pos"] = stats.Spawn;
-    vars.Helper.Watchers["second"] = stats.Scores[1];
-    vars.Helper.Watchers["boss"] = stats.Bosses["final"];
-    var item = vars.Helper.Unreal.GetPackage("/Script/Game").GetClass("Item").GetInstances()[0];
-    vars.Helper.Watchers["item"] = item.ItemName;
-    vars.Log("engine: " + vars.Helper.Unreal.EngineVersion);
-    vars.Helper.Load();
+    var stats = vars.AslHelp.Unreal.GWorld.AuthorityGameMode.Stats;
+    vars.AslHelp.Watchers["hp"] = stats.Hp;
+    vars.AslHelp.Watchers["pos"] = stats.Spawn;
+    vars.AslHelp.Watchers["second"] = stats.Scores[1];
+    vars.AslHelp.Watchers["boss"] = stats.Bosses["final"];
+    var item = vars.AslHelp.Unreal.GetPackage("/Script/Game").GetClass("Item").GetInstances()[0];
+    vars.AslHelp.Watchers["item"] = item.ItemName;
+    vars.Log("engine: " + vars.AslHelp.Unreal.EngineVersion);
+    vars.AslHelp.Load();
 }
 
 update
 {
-    vars.Helper.Update();
-    vars.Helper.Watchers.MapTo(current);
+    vars.AslHelp.Update();
+    vars.AslHelp.Watchers.MapTo(current);
 }
 
 split
@@ -167,16 +167,16 @@ split
 
 exit
 {
-    vars.Helper.Exit();
+    vars.AslHelp.Exit();
 }
 
 shutdown
 {
-    vars.Helper.Shutdown();
+    vars.AslHelp.Shutdown();
 }
 ```
 
-`vars.Helper.Unreal` throws until the game is ready, so LiveSplit runs `init {}` again until it works. While the game is still starting, the plugin tries again on every init. After any other failed attach it tries again 64 inits later.
+`vars.AslHelp.Unreal` throws until the game is ready, so LiveSplit runs `init {}` again until it works. While the game is still starting, the plugin tries again on every init. After any other failed attach it tries again 64 inits later.
 
 | What | How a script writes it |
 |---|---|
@@ -244,19 +244,19 @@ Use a `switch` on the version when another build of the game needs other chains:
 ```cs
 init
 {
-    version = vars.Helper.Version;
-    var mode = vars.Helper.Unreal.GWorld.AuthorityGameMode;
+    version = vars.AslHelp.Version;
+    var mode = vars.AslHelp.Unreal.GWorld.AuthorityGameMode;
     switch (version)
     {
         case "1.0":
-            vars.Helper.Watchers["hp"] = mode.Stats.Hp;
+            vars.AslHelp.Watchers["hp"] = mode.Stats.Hp;
             break;
         default:
-            vars.Helper.Watchers["hp"] = mode.PlayerStats.Health;
+            vars.AslHelp.Watchers["hp"] = mode.PlayerStats.Health;
             break;
     }
 
-    vars.Helper.Load();
+    vars.AslHelp.Load();
 }
 ```
 
@@ -273,7 +273,7 @@ The path starts at an offset into the main module, an offset into a module or an
 | Start | Example |
 |---|---|
 | offset in the main module | `Watch<int>(0x1234, 0x10, 0x8)` |
-| offset in a module | `Watch<int>("game.dll", 0x1234, 0x10)` or `Watch<int>(vars.Helper.Memory.Modules["game.dll"], 0x1234, 0x10)` |
+| offset in a module | `Watch<int>("game.dll", 0x1234, 0x10)` or `Watch<int>(vars.AslHelp.Memory.Modules["game.dll"], 0x1234, 0x10)` |
 | address | `Watch<int>(address, 0x10)`, with an `IntPtr` from `Memory` |
 
 The length of a string is in bytes for `ASCII` and `UTF8` and in chars for `UTF16`. `AutoDetect` counts in the unit of the encoding it picks, so 64 reads 128 bytes when it picks UTF-16. `game.ReadString` of LiveSplit counts bytes, so its 64 for a UTF-16 string is 32 here. With `AutoDetect`, pass the most chars the string can have.
@@ -282,7 +282,7 @@ A watcher finds its module once, so a module that isn't loaded yet fails in the 
 
 ## Memory
 
-`vars.Helper.Memory` reads and writes the game right away. Its reads and writes take the same paths as the watchers and throw when they fail.
+`vars.AslHelp.Memory` reads and writes the game right away. Its reads and writes take the same paths as the watchers and throw when they fail.
 
 | Call | Returns |
 |---|---|
@@ -295,7 +295,7 @@ A watcher finds its module once, so a module that isn't loaded yet fails in the 
 | `Scan("48 8B 05 ?? ?? ?? ??", 3)` | the 1st match in the main module plus 3. `Scan("game.dll", signature, 3)` or `Scan(module, signature, 3)` searches a module and `Scan(address, size, signature, 3)` the bytes at an address. |
 | `ScanGlobal("48 8B 05 ?? ?? ?? ??", 3)` | the global that the instruction at the 1st match points at, with the match plus 3 at its 4-byte operand. Same forms as `Scan`. |
 | `ScanBranch("E8 ?? ?? ?? ??", 1)` | the target of the call or jump at the 1st match, with the same forms |
-| `ScanAll(...)`, `ScanAllGlobal(...)`, `ScanAllBranch(...)` | the same for every match. Use them in a `foreach`: the memory is read while the loop runs, so a `break` stops the scan and a 2nd `foreach` scans again. For a count or an index, copy the matches with `new List<IntPtr>(vars.Helper.Memory.ScanAll(...))`. Empty when nothing matches. |
+| `ScanAll(...)`, `ScanAllGlobal(...)`, `ScanAllBranch(...)` | the same for every match. Use them in a `foreach`: the memory is read while the loop runs, so a `break` stops the scan and a 2nd `foreach` scans again. For a count or an index, copy the matches with `new List<IntPtr>(vars.AslHelp.Memory.ScanAll(...))`. Empty when nothing matches. |
 | `ReadGlobal(address)` | the global that an instruction like `48 8B 05` points at, with `address` at its 4-byte operand |
 | `ReadBranch(address)` | the target of a call or jump like `E8`, with `address` at its operand |
 
@@ -306,8 +306,8 @@ The Global and Branch calls take the number of bytes of the instruction after it
 Each read, write, `Deref` and `Scan` has a Try form, like `TryRead<int>(out hp, path)`, `TryWrite(100, path)`, `TryScan(out found, signature)` or `TryScanGlobal(out world, signature, 3)`. It returns `false` instead of throwing when the game, the module, the path or the read fails. A wrong argument, like a negative length, still throws.
 
 ```cs
-IntPtr world = vars.Helper.Memory.ScanGlobal("48 8B 05 ?? ?? ?? ?? 48 85 C0", 3);
-vars.Helper.Watchers["level"] = vars.Helper.WatchString(64, ReadStringType.UTF16, world, 0x30, 0x0);
+IntPtr world = vars.AslHelp.Memory.ScanGlobal("48 8B 05 ?? ?? ?? ?? 48 85 C0", 3);
+vars.AslHelp.Watchers["level"] = vars.AslHelp.WatchString(64, ReadStringType.UTF16, world, 0x30, 0x0);
 ```
 
 ## Versions
@@ -325,31 +325,31 @@ The `versions` option lists the versions of the game in order. A version has a `
 }
 ```
 
-`vars.Helper.Version` is the 1st version that matches or `""` when none does. The plugin logs it once per game process. When none matches, it also logs the hash and the memory size of the main module to copy into the option. `GetHash()` and `GetMemorySize()` return the hash and the memory size of the main module. `GetHash("dlc.dll")` returns the hash of another module.
+`vars.AslHelp.Version` is the 1st version that matches or `""` when none does. The plugin logs it once per game process. When none matches, it also logs the hash and the memory size of the main module to copy into the option. `GetHash()` and `GetMemorySize()` return the hash and the memory size of the main module. `GetHash("dlc.dll")` returns the hash of another module.
 
 A plain `switch` sets up the watchers of each version:
 
 ```cs
 init
 {
-    version = vars.Helper.Version;
+    version = vars.AslHelp.Version;
     switch (version)
     {
         case "1.0":
-            vars.Helper.Watchers["hp"] = vars.Helper.Watch<int>(0x1234, 0x10);
+            vars.AslHelp.Watchers["hp"] = vars.AslHelp.Watch<int>(0x1234, 0x10);
             break;
         case "1.1":
-            vars.Helper.Watchers["hp"] = vars.Helper.Watch<int>(0x1250, 0x10);
+            vars.AslHelp.Watchers["hp"] = vars.AslHelp.Watch<int>(0x1250, 0x10);
             break;
     }
 
-    vars.Helper.Load();
+    vars.AslHelp.Load();
 }
 ```
 
 ## Files
 
-`vars.Helper.WatchFile("game.log")` watches a text file that the game appends lines to. A relative path starts in the folder of the script. The watcher starts at the end of the file and `vars.Helper.Update()` reads the new lines. It's a LiveSplit watcher too, so `UpdateAll(game)` of a list of the script reads them as well.
+`vars.AslHelp.WatchFile("game.log")` watches a text file that the game appends lines to. A relative path starts in the folder of the script. The watcher starts at the end of the file and `vars.AslHelp.Update()` reads the new lines. It's a LiveSplit watcher too, so `UpdateAll(game)` of a list of the script reads them as well.
 
 | Member | What it is |
 |---|---|
@@ -400,7 +400,7 @@ A parent comes before its children and an id can only be added once. A parent ca
 | `vars.LogFormat("hp: {0}", hp)` | Same with a format string. It writes a number like `1.5` on every Windows language. |
 | `LogToFile(path, logLevel, maxLines, linesToErase)` | Adds a log file in the folder of the script. Every argument is optional. The file erases its oldest lines when it grows past `maxLines`. |
 
-`vars.Helper.Log` and `vars.Helper.LogFormat` work too. The plugin writes its own lines under `[asl-help]`, like `[info] [asl-help] version: 1.0`. The lines of AslHelp.Memory go there too, like a failed read at the `trace` level. With `logLevel` at `trace`, a line of the script ends with its action and its line in the script, like `[info] [Game] hp: 5 (update @ Game.asl:42)`. An error in a script action shows the frames of the code that threw instead of the frames of LiveSplit. The log files of the script get the error too. A script with log files needs `Shutdown()` in `shutdown {}`. Without it the files stay open until LiveSplit closes.
+`vars.AslHelp.Log` and `vars.AslHelp.LogFormat` work too. The plugin writes its own lines under `[asl-help]`, like `[info] [asl-help] version: 1.0`. The lines of AslHelp.Memory go there too, like a failed read at the `trace` level. With `logLevel` at `trace`, a line of the script ends with its action and its line in the script, like `[info] [Game] hp: 5 (update @ Game.asl:42)`. An error in a script action shows the frames of the code that threw instead of the frames of LiveSplit. The log files of the script get the error too. A script with log files needs `Shutdown()` in `shutdown {}`. Without it the files stay open until LiveSplit closes.
 
 ## Timer
 

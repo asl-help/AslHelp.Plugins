@@ -82,9 +82,9 @@ public sealed class WatcherRegistryTests
         Assert.That(_plugin.Watchers["hp"], Is.SameAs(watcher));
     }
 
-    // Helper.Update() updates a LiveSplit watcher of the list with the game of the script.
+    // PluginBase.Update() updates a LiveSplit watcher of the list with the game of the script.
     [Test]
-    public void Update_APlainLiveSplitWatcher_UpdatesWithHelperUpdate()
+    public void Update_APlainLiveSplitWatcher_UpdatesWithPluginUpdate()
     {
         MemoryWatcher<int> watcher = new(_blocks.Allocate(BitConverter.GetBytes(5)));
         _plugin!.Watchers["lives"] = watcher;
