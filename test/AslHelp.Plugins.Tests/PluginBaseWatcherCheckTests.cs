@@ -78,7 +78,7 @@ public sealed class PluginBaseWatcherCheckTests
         Assert.That(WatcherLines("hp").Select(static line => line.Text), Is.EqualTo(["watcher hp: The pointer is 0."]));
     }
 
-    // A watcher of a script list logs on its own update, so the log doesn't need Helper.Update().
+    // A watcher of a script list logs on its own update, so the log doesn't need PluginBase.Update().
     [Test]
     public void UpdateAll_AWatcherOfAScriptListThatFailsAndReadsAgain_LogsTheReasonOnceThenOk()
     {

@@ -131,7 +131,7 @@ public sealed class LiveSplitTests
         Assert.That(_lines, Does.Contain("update: inits 1, magic 23117"), Describe);
     }
 
-    // The made-up engine only uses public types of the base and of AslHelp.Engines. Its chains go through Helper.Watchers into current.
+    // The made-up engine only uses public types of the base and of AslHelp.Engines. Its chains go through PluginBase.Watchers into current.
     [Test]
     public void Script_WatchesASampleChain_MapsItsValueIntoCurrent()
     {
@@ -222,7 +222,7 @@ public sealed class LiveSplitTests
     }
 
     // The 3rd script keeps its own MemoryWatcherList with a pointer watcher, a chain watcher of the plugin and a watcher of LiveSplit.
-    // It only calls UpdateAll(game) and reads vars.Watchers["hp"].Current, without Helper.Update().
+    // It only calls UpdateAll(game) and reads vars.Watchers["hp"].Current, without PluginBase.Update().
     [Test]
     public void Script_WithItsOwnMemoryWatcherList_UpdatesAMixedList()
     {
@@ -363,8 +363,8 @@ public sealed class LiveSplitTests
             {
                 try
                 {
-                    vars.Helper = Assembly.Load(File.ReadAllBytes("Components/asl-help-test")).CreateInstance("Plugin");
-                    vars.Helper.Initialize(new { gameName = "Magic", logLevel = "debug" });
+                    vars.AslHelp = Assembly.Load(File.ReadAllBytes("Components/asl-help-test")).CreateInstance("Plugin");
+                    vars.AslHelp.Initialize(new { gameName = "Magic", logLevel = "debug" });
                     vars.Log("startup: initialized");
                     File.AppendAllText(@"{{resultPath}}", "startup: vars.Log set\r\n");
                     vars.Inits = 0;
@@ -382,32 +382,32 @@ public sealed class LiveSplitTests
 
                 try
                 {
-                    vars.Helper.Initialize();
+                    vars.AslHelp.Initialize();
                 }
                 catch (Exception ex)
                 {
                     File.AppendAllText(@"{{resultPath}}", "init error: " + ex.Message + "\r\n");
                 }
 
-                vars.Helper.Watchers["magic"] = vars.Helper.Magic;
-                var player = vars.Helper.Sample.GetRoot().Player;
-                vars.Helper.Watchers["health"] = player.Health;
-                vars.Helper.Watchers["pos"] = player.Position;
-                vars.Helper.Watchers["items"] = player.Items.Count;
-                vars.Helper.Watchers["sword"] = vars.Helper.Sample.GetGroup().Player.Items[0];
-                vars.Helper.Watchers["two"] = player.Stats["two"];
-                vars.Helper.Load();
+                vars.AslHelp.Watchers["magic"] = vars.AslHelp.Magic;
+                var player = vars.AslHelp.Sample.GetRoot().Player;
+                vars.AslHelp.Watchers["health"] = player.Health;
+                vars.AslHelp.Watchers["pos"] = player.Position;
+                vars.AslHelp.Watchers["items"] = player.Items.Count;
+                vars.AslHelp.Watchers["sword"] = vars.AslHelp.Sample.GetGroup().Player.Items[0];
+                vars.AslHelp.Watchers["two"] = player.Stats["two"];
+                vars.AslHelp.Load();
             }
 
             update
             {
-                vars.Helper.Update();
-                if (vars.Helper.Game == null)
+                vars.AslHelp.Update();
+                if (vars.AslHelp.Game == null)
                 {
                     return false;
                 }
 
-                vars.Helper.Watchers.MapTo(current);
+                vars.AslHelp.Watchers.MapTo(current);
                 File.AppendAllText(@"{{resultPath}}", "update: inits " + vars.Inits + ", magic " + current.magic + "\r\n");
                 File.AppendAllText(
                     @"{{resultPath}}",
@@ -416,7 +416,7 @@ public sealed class LiveSplitTests
 
                 if (vars.Inits == 1)
                 {
-                    vars.Helper.Game = null;
+                    vars.AslHelp.Game = null;
                     return false;
                 }
             }
@@ -432,7 +432,7 @@ public sealed class LiveSplitTests
 
                 try
                 {
-                    vars.Helper.Initialize();
+                    vars.AslHelp.Initialize();
                 }
                 catch (Exception ex)
                 {
@@ -444,12 +444,12 @@ public sealed class LiveSplitTests
 
             exit
             {
-                vars.Helper.Exit();
+                vars.AslHelp.Exit();
             }
 
             shutdown
             {
-                vars.Helper.Shutdown();
+                vars.AslHelp.Shutdown();
             }
             """;
     }
@@ -467,9 +467,9 @@ public sealed class LiveSplitTests
                 {
                     settings.Add("extras", false);
                     settings.CurrentDefaultParent = "extras";
-                    vars.Helper = Assembly.Load(File.ReadAllBytes("Components/asl-help-test")).CreateInstance("Plugin");
-                    vars.Helper.Initialize("live.jsonc");
-                    vars.Helper.Settings.Add(new object[,]
+                    vars.AslHelp = Assembly.Load(File.ReadAllBytes("Components/asl-help-test")).CreateInstance("Plugin");
+                    vars.AslHelp.Initialize("live.jsonc");
+                    vars.AslHelp.Settings.Add(new object[,]
                     {
                         { "boss", false, "Boss", "splits", "Split on the boss." },
                         { "secret", true, "Secret", "extras", null },
@@ -487,11 +487,11 @@ public sealed class LiveSplitTests
             {
                 File.AppendAllText(@"{{resultPath}}", "init: boss " + settings["boss"] + ", splits " + settings["splits"] + ", secret " + settings["secret"] + "\r\n");
 
-                string before = vars.Helper.Timer.Phase;
-                vars.Helper.Timer.Start();
-                string running = vars.Helper.Timer.Phase;
-                vars.Helper.Timer.Reset();
-                File.AppendAllText(@"{{resultPath}}", "timer: " + before + ", " + running + ", " + vars.Helper.Timer.Phase + "\r\n");
+                string before = vars.AslHelp.Timer.Phase;
+                vars.AslHelp.Timer.Start();
+                string running = vars.AslHelp.Timer.Phase;
+                vars.AslHelp.Timer.Reset();
+                File.AppendAllText(@"{{resultPath}}", "timer: " + before + ", " + running + ", " + vars.AslHelp.Timer.Phase + "\r\n");
                 vars.Thrown = false;
             }
 
@@ -500,13 +500,13 @@ public sealed class LiveSplitTests
                 if (!vars.Thrown)
                 {
                     vars.Thrown = true;
-                    vars.Helper.Initialize();
+                    vars.AslHelp.Initialize();
                 }
             }
 
             shutdown
             {
-                vars.Helper.Shutdown();
+                vars.AslHelp.Shutdown();
             }
             """;
     }
@@ -564,8 +564,8 @@ public sealed class LiveSplitTests
             {
                 try
                 {
-                    vars.Helper = Assembly.Load(File.ReadAllBytes("Components/asl-help-test")).CreateInstance("Plugin");
-                    vars.Helper.Initialize("target.jsonc");
+                    vars.AslHelp = Assembly.Load(File.ReadAllBytes("Components/asl-help-test")).CreateInstance("Plugin");
+                    vars.AslHelp.Initialize("target.jsonc");
                     vars.Logged = false;
                 }
                 catch (Exception ex)
@@ -579,14 +579,14 @@ public sealed class LiveSplitTests
                 try
                 {
                     IntPtr root = new IntPtr(long.Parse(File.ReadAllText(@"{{rootPath}}")));
-                    IntPtr marker = vars.Helper.Memory.Scan("{{signature}}");
-                    vars.Marker = vars.Helper.Memory.ReadString({{TargetMarker.Length}}, ReadStringType.UTF16, marker);
+                    IntPtr marker = vars.AslHelp.Memory.Scan("{{signature}}");
+                    vars.Marker = vars.AslHelp.Memory.ReadString({{TargetMarker.Length}}, ReadStringType.UTF16, marker);
 
-                    var hp = vars.Helper.Watch<int>(root, 0x8);
+                    var hp = vars.AslHelp.Watch<int>(root, 0x8);
                     hp.Name = "hp";
-                    var health = vars.Helper.Watch(vars.Helper.Sample.GetRoot().Player.Health);
+                    var health = vars.AslHelp.Watch(vars.AslHelp.Sample.GetRoot().Player.Health);
                     health.Name = "health";
-                    var text = vars.Helper.WatchString({{TargetMarker.Length}}, ReadStringType.AutoDetect, marker);
+                    var text = vars.AslHelp.WatchString({{TargetMarker.Length}}, ReadStringType.AutoDetect, marker);
                     text.Name = "marker";
                     vars.Watchers = new MemoryWatcherList
                     {
@@ -596,7 +596,7 @@ public sealed class LiveSplitTests
                         new MemoryWatcher<int>(new DeepPointer(root, 0x8)) { Name = "plain" },
                     };
 
-                    vars.Version = vars.Helper.Version;
+                    vars.Version = vars.AslHelp.Version;
                 }
                 catch (Exception ex)
                 {
@@ -620,7 +620,7 @@ public sealed class LiveSplitTests
 
             shutdown
             {
-                vars.Helper.Shutdown();
+                vars.AslHelp.Shutdown();
             }
             """;
     }

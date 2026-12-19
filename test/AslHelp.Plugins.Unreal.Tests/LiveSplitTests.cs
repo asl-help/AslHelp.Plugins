@@ -384,10 +384,10 @@ public sealed class LiveSplitTests
             {
                 try
                 {
-                    vars.Helper = Assembly.Load(File.ReadAllBytes("Components/{{PluginFile}}")).CreateInstance("Plugin");
-                    vars.Helper.Initialize("fixture.jsonc");
-                    vars.Helper.Settings.Add(new Dictionary<string, string> { { "split", "Split" } });
-                    vars.Options = vars.Helper.WatchFile("fixture.jsonc");
+                    vars.AslHelp = Assembly.Load(File.ReadAllBytes("Components/{{PluginFile}}")).CreateInstance("Plugin");
+                    vars.AslHelp.Initialize("fixture.jsonc");
+                    vars.AslHelp.Settings.Add(new Dictionary<string, string> { { "split", "Split" } });
+                    vars.Options = vars.AslHelp.WatchFile("fixture.jsonc");
                     vars.Done = false;
                     vars.HpChanged = false;
                     vars.AfterReplace = false;
@@ -401,24 +401,24 @@ public sealed class LiveSplitTests
 
             init
             {
-                var data = vars.Helper.Unreal.GWorld.AuthorityGameMode.FixtureData;
-                vars.Helper.Watchers["hp"] = data.Hp;
-                vars.Helper.Watchers["intValue"] = data.IntValue;
-                vars.Helper.Watchers["x"] = data.Coord.X;
-                vars.Helper.Watchers["text"] = data.StringValue;
-                vars.Helper.Watchers["coord"] = data.Coord;
-                vars.Helper.Watchers["second"] = data.IntArray[1];
-                vars.Helper.Watchers["two"] = data.Dict["two"];
-                vars.Helper.Watchers["count"] = data.Items.Count;
-                vars.Helper.Watchers["engine"] = vars.Helper.Unreal.GEngine.GameViewport.World.AuthorityGameMode.FixtureData.IntValue;
-                var package = vars.Helper.Unreal.GetPackage("/Script/Fixture");
+                var data = vars.AslHelp.Unreal.GWorld.AuthorityGameMode.FixtureData;
+                vars.AslHelp.Watchers["hp"] = data.Hp;
+                vars.AslHelp.Watchers["intValue"] = data.IntValue;
+                vars.AslHelp.Watchers["x"] = data.Coord.X;
+                vars.AslHelp.Watchers["text"] = data.StringValue;
+                vars.AslHelp.Watchers["coord"] = data.Coord;
+                vars.AslHelp.Watchers["second"] = data.IntArray[1];
+                vars.AslHelp.Watchers["two"] = data.Dict["two"];
+                vars.AslHelp.Watchers["count"] = data.Items.Count;
+                vars.AslHelp.Watchers["engine"] = vars.AslHelp.Unreal.GEngine.GameViewport.World.AuthorityGameMode.FixtureData.IntValue;
+                var package = vars.AslHelp.Unreal.GetPackage("/Script/Fixture");
                 var itemClass = package.GetClass("FixtureItem");
-                vars.Helper.Watchers["item"] = itemClass.GetInstances()[0].ItemName;
-                vars.Helper.Watchers["instance"] = package.FixtureData.GetInstances()[0].IntValue;
+                vars.AslHelp.Watchers["item"] = itemClass.GetInstances()[0].ItemName;
+                vars.AslHelp.Watchers["instance"] = package.FixtureData.GetInstances()[0].IntValue;
 
                 try
                 {
-                    vars.Helper.Read(data.Hpp);
+                    vars.AslHelp.Read(data.Hpp);
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -426,15 +426,15 @@ public sealed class LiveSplitTests
                 }
 
                 vars.Log("lookup: " + package + ", " + itemClass + ", " + package.FixtureData.GetProperty("Hp") + ", " + data.Hp);
-                vars.Log("facts: " + vars.Helper.Unreal.EngineVersion + ", " + vars.Helper.Unreal.ProfileName);
-                vars.Module = vars.Helper.Memory.MainModule.Name;
-                vars.Helper.Load();
+                vars.Log("facts: " + vars.AslHelp.Unreal.EngineVersion + ", " + vars.AslHelp.Unreal.ProfileName);
+                vars.Module = vars.AslHelp.Memory.MainModule.Name;
+                vars.AslHelp.Load();
             }
 
             update
             {
-                vars.Helper.Update();
-                vars.Helper.Watchers.MapTo(current);
+                vars.AslHelp.Update();
+                vars.AslHelp.Watchers.MapTo(current);
                 vars.Ticks++;
 
                 if (vars.Ticks == 1)
@@ -446,9 +446,9 @@ public sealed class LiveSplitTests
                     vars.Log("memory: " + vars.Module + ", setting " + settings["split"]);
                     vars.LogFormat(
                         "surface: changed {0}, phase {1}, header {2}, file {3}",
-                        vars.Helper.Watchers["hp"].Changed,
-                        vars.Helper.Timer.Phase,
-                        vars.Helper.Memory.Read<short>(0),
+                        vars.AslHelp.Watchers["hp"].Changed,
+                        vars.AslHelp.Timer.Phase,
+                        vars.AslHelp.Memory.Read<short>(0),
                         Path.GetFileName(vars.Options.Path));
                 }
                 else if (vars.Ticks == 2)
@@ -476,12 +476,12 @@ public sealed class LiveSplitTests
 
             exit
             {
-                vars.Helper.Exit();
+                vars.AslHelp.Exit();
             }
 
             shutdown
             {
-                vars.Helper.Shutdown();
+                vars.AslHelp.Shutdown();
             }
             """;
     }
@@ -496,10 +496,10 @@ public sealed class LiveSplitTests
             {
                 try
                 {
-                    vars.Helper = Assembly.Load(
+                    vars.AslHelp = Assembly.Load(
                         File.ReadAllBytes("Components/{{PluginFile}}"),
                         File.ReadAllBytes("Components/{{PluginFile}}.pdb")).CreateInstance("Plugin");
-                    vars.Helper.Initialize("pdb.jsonc");
+                    vars.AslHelp.Initialize("pdb.jsonc");
                     vars.Ticks = 0;
                 }
                 catch (Exception ex)
@@ -510,14 +510,14 @@ public sealed class LiveSplitTests
 
             init
             {
-                var data = vars.Helper.Unreal.GWorld.AuthorityGameMode.FixtureData;
-                var hp = vars.Helper.Watch(data.Hp);
+                var data = vars.AslHelp.Unreal.GWorld.AuthorityGameMode.FixtureData;
+                var hp = vars.AslHelp.Watch(data.Hp);
                 hp.Name = "hp";
-                var intValue = vars.Helper.Watch(data.IntValue);
+                var intValue = vars.AslHelp.Watch(data.IntValue);
                 intValue.Name = "intValue";
                 vars.Watchers = new MemoryWatcherList { hp, intValue, new MemoryWatcher<short>(new DeepPointer(0)) { Name = "header" } };
-                vars.Log("read: " + vars.Helper.Read<int>(data.IntValue) + ", " + vars.Helper.Read(data.Coord).X);
-                vars.Log("profile name: " + vars.Helper.Unreal.ProfileName);
+                vars.Log("read: " + vars.AslHelp.Read<int>(data.IntValue) + ", " + vars.AslHelp.Read(data.Coord).X);
+                vars.Log("profile name: " + vars.AslHelp.Unreal.ProfileName);
             }
 
             update
@@ -540,12 +540,12 @@ public sealed class LiveSplitTests
 
             exit
             {
-                vars.Helper.Exit();
+                vars.AslHelp.Exit();
             }
 
             shutdown
             {
-                vars.Helper.Shutdown();
+                vars.AslHelp.Shutdown();
             }
             """;
     }
@@ -558,8 +558,8 @@ public sealed class LiveSplitTests
 
             startup
             {
-                vars.Helper = Assembly.Load(File.ReadAllBytes("Components/{{PluginFile}}")).CreateInstance("Plugin");
-                File.AppendAllText(@"{{resultPath}}", "reload: " + vars.Helper.Name + "\r\n");
+                vars.AslHelp = Assembly.Load(File.ReadAllBytes("Components/{{PluginFile}}")).CreateInstance("Plugin");
+                File.AppendAllText(@"{{resultPath}}", "reload: " + vars.AslHelp.Name + "\r\n");
             }
             """;
     }

@@ -346,7 +346,7 @@ public abstract partial class PluginBase
     ///     Reads every step again, so use it for a value a script needs once, like in <c>init {}</c>.
     ///     A struct value gets its members by name and an object address is an <see cref="IntPtr"/>.
     /// </remarks>
-    /// <param name="chain">The chain, like <c>vars.Helper.Unreal.GWorld.GameState.Level</c>.</param>
+    /// <param name="chain">The chain, like <c>vars.AslHelp.Unreal.GWorld.GameState.Level</c>.</param>
     /// <returns>
     ///     The value.
     /// </returns>

@@ -145,8 +145,8 @@ public sealed class UdkLiveSplitTests
             {
                 try
                 {
-                    vars.Helper = Assembly.Load(File.ReadAllBytes("Components/{{PluginFile}}")).CreateInstance("Plugin");
-                    vars.Helper.Initialize("udk.jsonc");
+                    vars.AslHelp = Assembly.Load(File.ReadAllBytes("Components/{{PluginFile}}")).CreateInstance("Plugin");
+                    vars.AslHelp.Initialize("udk.jsonc");
                     vars.Error = "";
                     vars.Ticks = 0;
                 }
@@ -160,14 +160,14 @@ public sealed class UdkLiveSplitTests
             {
                 try
                 {
-                    var data = vars.Helper.Unreal.GetPackage("Fixture").GetClass("FixtureData").GetInstances()[0];
-                    vars.Helper.Watchers["intValue"] = data.IntValue;
-                    vars.Helper.Watchers["pos"] = data.Position;
-                    var intValue = vars.Helper.Watch(data.IntValue);
+                    var data = vars.AslHelp.Unreal.GetPackage("Fixture").GetClass("FixtureData").GetInstances()[0];
+                    vars.AslHelp.Watchers["intValue"] = data.IntValue;
+                    vars.AslHelp.Watchers["pos"] = data.Position;
+                    var intValue = vars.AslHelp.Watch(data.IntValue);
                     intValue.Name = "intValue";
                     vars.Watchers = new MemoryWatcherList { intValue };
-                    vars.Log("facts: " + vars.Helper.Unreal.EngineVersion + ", " + vars.Helper.Unreal.ProfileName);
-                    vars.Helper.Load();
+                    vars.Log("facts: " + vars.AslHelp.Unreal.EngineVersion + ", " + vars.AslHelp.Unreal.ProfileName);
+                    vars.AslHelp.Load();
                 }
                 catch (Exception ex)
                 {
@@ -183,8 +183,8 @@ public sealed class UdkLiveSplitTests
 
             update
             {
-                vars.Helper.Update();
-                vars.Helper.Watchers.MapTo(current);
+                vars.AslHelp.Update();
+                vars.AslHelp.Watchers.MapTo(current);
                 vars.Watchers.UpdateAll(game);
                 vars.Ticks++;
 
@@ -201,12 +201,12 @@ public sealed class UdkLiveSplitTests
 
             exit
             {
-                vars.Helper.Exit();
+                vars.AslHelp.Exit();
             }
 
             shutdown
             {
-                vars.Helper.Shutdown();
+                vars.AslHelp.Shutdown();
             }
             """;
     }

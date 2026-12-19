@@ -11,7 +11,7 @@ namespace AslHelp.Plugins.Unreal;
 ///     Provides the roots and the loaded packages of the game to a script, which chains and lookups start at.
 /// </summary>
 /// <remarks>
-///     The surface belongs to 1 game process, so a script gets it again from <c>vars.Helper.Unreal</c> in <c>init {}</c>.
+///     The surface belongs to 1 game process, so a script gets it again from <c>vars.AslHelp.Unreal</c> in <c>init {}</c>.
 ///     A failed lookup throws an <see cref="InvalidOperationException"/> with the reason of the engine library.
 /// </remarks>
 public sealed class UnrealSurface

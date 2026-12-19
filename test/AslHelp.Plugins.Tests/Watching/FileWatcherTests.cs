@@ -57,9 +57,9 @@ public sealed class FileWatcherTests
         }
     }
 
-    // The round of Helper.Update() already read the file, so an update of a script list after it waits for the next round.
+    // The round of PluginBase.Update() already read the file, so an update of a script list after it waits for the next round.
     [Test]
-    public void Update_AfterHelperUpdate_DoesntReadAgain()
+    public void Update_AfterPluginUpdate_DoesntReadAgain()
     {
         File.WriteAllText(_path, "");
         FileWatcher watcher = new(_path, _ticks);
