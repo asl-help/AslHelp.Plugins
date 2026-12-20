@@ -238,6 +238,52 @@ public sealed class PluginBaseOptionsTests
         Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Live] hp: 5"]));
     }
 
+    // A member of an object matches its key in any letter case, so the members of C# in PascalCase work too.
+    [Test]
+    public void Initialize_AnObjectWithPascalCaseMembers_ReadsTheOptions()
+    {
+        FakePlugin plugin = new(_host);
+
+        plugin.Initialize(new { GameName = "Live", LogLevel = "debug" });
+        plugin.Log("hp: 5");
+
+        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Live] hp: 5"]));
+    }
+
+    // A member of a nested object, of an object in an array and of an engine part matches in any letter case too.
+    [Test]
+    public void Initialize_AnObjectWithNestedPascalCaseMembers_ReadsTheNestedOptions()
+    {
+        FakePlugin plugin = new(_host);
+
+        plugin.Initialize(new
+        {
+            LogFiles = new[] { new { Path = "run.log", MaxLines = 1000 } },
+            Settings = new { Boss = new { Label = "Boss fight" } },
+            EngineVersion = "4.27",
+        });
+        plugin.Log("hp: 5");
+        plugin.Shutdown();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(plugin.EngineOptions.Value.EngineVersion, Is.EqualTo("4.27"));
+            Assert.That(_host.Settings, Is.EqualTo([new Setting("Boss", "Boss fight", null, true, null)]));
+            Assert.That(File.ReadAllText(Path.Combine(_folder, "run.log")), Does.Contain("hp: 5"));
+        }
+    }
+
+    // A setting id that is a key of a dictionary keeps its case, because only members match in any letter case.
+    [Test]
+    public void Initialize_WithASettingIdAsADictionaryKey_KeepsItsCase()
+    {
+        FakePlugin plugin = new(_host);
+
+        plugin.Initialize(new { settings = new Dictionary<string, object> { { "Boss", new { label = "Boss" } } } });
+
+        Assert.That(_host.Settings, Is.EqualTo([new Setting("Boss", "Boss", null, true, null)]));
+    }
+
     // A setting id written as a member keeps its case, because settings["Boss"] reads it with the same spelling.
     [Test]
     public void Initialize_WithASettingIdAsAMember_KeepsItsCase()

@@ -53,6 +53,17 @@ public sealed class PluginOptionsTests
             Throws.InvalidOperationException.With.Message.StartsWith($"Can't read the profile {Path.Combine(_folder, "p.json")}."));
     }
 
+    // The members of unreal in an object match in any letter case, like the base keys.
+    [Test]
+    public void Initialize_AnObjectWithPascalCaseUnrealMembers_KeepsThem()
+    {
+        _plugin!.Initialize(new { Unreal = new { Version = "4.19.2", Profiles = _profiles } });
+
+        Assert.That(
+            () => _plugin.Unreal,
+            Throws.InvalidOperationException.With.Message.StartsWith($"Can't read the profile {Path.Combine(_folder, "p.json")}."));
+    }
+
     // A file can set 1 option of unreal with a colon key.
     [Test]
     public void Initialize_FileWithAColonKey_SetsTheUnrealOption()

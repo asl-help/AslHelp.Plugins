@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Changed
+- Made `Initialize` accept the options of an object in any casing, like `new { GameName = "Game" }`. Options files still need the exact spelling.
+
 ## [1.0.0-preview.2] - 2026-12-18
 
 ### Added

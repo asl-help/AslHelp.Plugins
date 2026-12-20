@@ -42,7 +42,7 @@ shutdown
 
 | Call | Where | What it does |
 |---|---|---|
-| `Initialize()`, `Initialize("game.jsonc")`, `Initialize(new { gameName = "Game" })` | `startup {}`, once | Sets up the plugin with the default options, an options file beside the script or an anonymous object with the keys of the file. Throws in any other action. |
+| `Initialize()`, `Initialize("game.jsonc")`, `Initialize(new { gameName = "Game" })` | `startup {}`, once | Sets up the plugin with the default options, an options file beside the script or an anonymous object with the keys of the file in any letter case. Throws in any other action. |
 | `Watchers["hp"] = x` | `init {}` | Registers a LiveSplit watcher or the watcher of a chain under a name. |
 | `Load()` | last line of `init {}` | Finishes the setup of the watchers. |
 | `Update()` | 1st line of `update {}` | Updates every watcher of `Watchers` and every file watcher, 1 read each. Chains with the same start read it once. It also logs why a watcher of the plugin failed to read. |
