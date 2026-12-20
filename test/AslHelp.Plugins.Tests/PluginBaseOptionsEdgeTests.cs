@@ -420,6 +420,39 @@ public sealed class PluginBaseOptionsEdgeTests
             Throws.InvalidOperationException.With.Message.Contains("""'["5"]' isn't an option."""));
     }
 
+    // Initialize fails with the source for an anonymous object with 2 members that only differ in letter case, because the serializer throws for it.
+    [Test]
+    public void Initialize_AnObjectWith2MembersFor1Key_ThrowsWithTheSource()
+    {
+        FakePlugin plugin = new(_host);
+
+        Assert.That(
+            () => plugin.Initialize(new { GameName = "Live", gameName = "Other" }),
+            Throws.InvalidOperationException.With.Message.Contains("Initialize() object").And.Message.Contains("'GameName'"));
+    }
+
+    // 2 keys of a dictionary that only differ in letter case set 1 option, and the last key wins like a repeated key.
+    [Test]
+    public void Initialize_ADictionaryWith2KeysFor1Option_TakesTheLastKey()
+    {
+        FakePlugin plugin = new(_host);
+
+        plugin.Initialize(new Dictionary<string, object> { { "GameName", "Live" }, { "gameName", "Other" } });
+        plugin.Log("hp: 5");
+
+        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Other] hp: 5"]));
+    }
+
+    // An options file keeps exact keys, so a key in PascalCase isn't an option there.
+    [Test]
+    public void Initialize_AFileWithAPascalCaseKey_ThrowsWithTheKey()
+    {
+        string path = WriteOptions("""{ "GameName": "Live" }""");
+        FakePlugin plugin = new(_host);
+
+        Assert.That(() => plugin.Initialize(path), Throws.InvalidOperationException.With.Message.Contains("'GameName' isn't an option."));
+    }
+
     // An array and a string serialize to JSON that isn't an object, so the message has the type.
     [Test]
     public void Initialize_AnArrayOrAString_ThrowsWithTheType()

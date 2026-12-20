@@ -255,6 +255,7 @@ public abstract partial class PluginBase
     /// </summary>
     /// <remarks>
     ///     A script passes an anonymous object with the keys of the options file, like <c>new { gameName = "Game" }</c>.
+    ///     Its members match the keys in any letter case, like <c>GameName</c>, but a setting id keeps its case.
     ///     A lambda doesn't work, because a script calls the plugin through <see langword="dynamic"/>.
     ///     Also sets <c>vars.Log</c> and <c>vars.LogFormat</c> of the script.
     /// </remarks>

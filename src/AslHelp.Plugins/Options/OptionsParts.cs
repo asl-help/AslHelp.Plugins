@@ -18,6 +18,9 @@ namespace AslHelp.Plugins.Options;
 /// </remarks>
 internal sealed class OptionsParts
 {
+    private static readonly OptionsReaderSettings _objectSettings = new(
+        new JsonSerializerOptions(OptionsReaderSettings.Default.Json) { PropertyNameCaseInsensitive = true });
+
     private static readonly JsonSerializerOptions _schemaOptions = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -50,7 +53,7 @@ internal sealed class OptionsParts
     /// </exception>
     public Result ReadDefaults()
     {
-        return Read(OptionsSource.Json("{}", SR.OptionsDefaultsSource));
+        return Read(OptionsReaderSettings.Default, OptionsSource.Json("{}", SR.OptionsDefaultsSource));
     }
 
     /// <summary>
@@ -95,12 +98,16 @@ internal sealed class OptionsParts
             return OptionsError.Invalid(path, ex.Message);
         }
 
-        return Read(OptionsSource.Json(text, path));
+        return Read(OptionsReaderSettings.Default, OptionsSource.Json(text, path));
     }
 
     /// <summary>
     ///     Reads every part from the public properties of an object, like an anonymous object or a dictionary.
     /// </summary>
+    /// <remarks>
+    ///     A property matches its key in any letter case. The keys of a dictionary inside an option, like the setting ids,
+    ///     stay exact.
+    /// </remarks>
     /// <param name="options">The object.</param>
     /// <returns>
     ///     A failure when the object has invalid options or can't have options, like a delegate.
@@ -120,7 +127,7 @@ internal sealed class OptionsParts
         {
             root = JsonSerializer.SerializeToElement(options, options.GetType());
         }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        catch (Exception ex) when (ex is InvalidOperationException or JsonException or NotSupportedException)
         {
             return OptionsError.Invalid(SR.OptionsObjectSource, ex.Message);
         }
@@ -130,7 +137,7 @@ internal sealed class OptionsParts
             return OptionsError.NotOptions(options.GetType().Name);
         }
 
-        return Read(OptionsSource.Json(root, SR.OptionsObjectSource));
+        return Read(_objectSettings, OptionsSource.Json(root, SR.OptionsObjectSource));
     }
 
     /// <summary>
@@ -148,9 +155,11 @@ internal sealed class OptionsParts
     }
 
     // Read every part before the 1st commit, so a failure leaves every part as it was.
-    private Result Read(OptionsSource source)
+    private Result Read(
+        OptionsReaderSettings settings,
+        OptionsSource source)
     {
-        if (!OptionsReader.Read(OptionsTypes(), source).TryUnwrap(out var values, out var error))
+        if (!OptionsReader.Read(settings, OptionsTypes(), source).TryUnwrap(out var values, out var error))
         {
             return error;
         }
