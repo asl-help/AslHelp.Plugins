@@ -182,6 +182,7 @@ shutdown
 |---|---|
 | roots | `Unreal.GWorld`, `Unreal.GEngine`, `Unreal.GetSubsystem("MySubsystem")` (4.22 and later) |
 | chain | `world.AuthorityGameMode.Stats.Hp`, `stats.Scores[1]`, `stats.Bosses["final"]`, `stats.Items.Count` |
+| member that isn't a C# name | `stats["Is Dead?"]`, `stats.Spawn["Max HP"]`. After a map, text in brackets is a key, like `stats.Bosses["final"]`. |
 | watcher | `Watchers["hp"] = stats.Hp`, then `current.hp`, `old.hp`, `Watchers["hp"].Changed`. `Watch(stats.Hp)` for a list of the script. |
 | one-off read | `Read(stats.Hp)`, `Read<int>(stats.Hp)` |
 | struct | `Watchers["pos"] = stats.Spawn`, then `current.pos.X`, `old.pos.X` |

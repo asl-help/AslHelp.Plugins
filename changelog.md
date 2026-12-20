@@ -6,8 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+- Added brackets for a member whose name isn't a C# identifier, like `stats["Is Dead?"]`. After a map, text in brackets is still a key.
+
 ### Changed
 - Made `Initialize` accept the options of an object in any casing, like `new { GameName = "Game" }`. Options files still need the exact spelling.
+- The plugins build on AslHelp.Engines 1.0.0-preview.4.
 
 ## [1.0.0-preview.2] - 2026-12-18
 
