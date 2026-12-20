@@ -174,6 +174,24 @@ public sealed class PluginPlayerTests
         }
     }
 
+    // Text in brackets after an object or a struct reads the member it spells, also one that isn't a C# identifier.
+    [Test]
+    public void Read_AMemberNameInBrackets_ReadsTheSameValueAsTheDottedMember()
+    {
+        using var player = FixturePlayer.Lock();
+        dynamic plugin = Init(player);
+
+        var data = plugin.Unreal.GWorld.AuthorityGameMode.FixtureData;
+        object intValue = plugin.Read(data.IntValue);
+        object x = plugin.Read(data.Coord.X);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((object)plugin.Read(data["IntValue"]), Is.TypeOf<int>().And.EqualTo(intValue));
+            Assert.That((object)plugin.Read(data.Coord["X"]), Is.TypeOf<int>().And.EqualTo(x));
+        }
+    }
+
     // A step doesn't read the game, so the misspelled member only fails when Read reaches it.
     [Test]
     public void Read_AMisspelledMember_ThrowsWithTheClassAndTheMember()
