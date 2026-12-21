@@ -138,6 +138,13 @@ public sealed class LiveSplitTests
         Assert.That(_lines, Does.Contain(SampleLine), Describe);
     }
 
+    // Both forms of TryRead bind under the compiler of LiveSplit and the misspelled member returns false instead of throwing.
+    [Test]
+    public void Script_TriesToReadSampleChains_ReturnsTrueAndFalse()
+    {
+        Assert.That(_lines, Does.Contain("try read: True 100, False"), Describe);
+    }
+
     // The plugin finds the action on the stack of the real LiveSplit.
     [Test]
     public void Script_InitializeInInit_ThrowsWithTheAction()
@@ -396,6 +403,12 @@ public sealed class LiveSplitTests
                 vars.AslHelp.Watchers["items"] = player.Items.Count;
                 vars.AslHelp.Watchers["sword"] = vars.AslHelp.Sample.GetGroup().Player.Items[0];
                 vars.AslHelp.Watchers["two"] = player.Stats["two"];
+                object health;
+                int typo;
+                File.AppendAllText(
+                    @"{{resultPath}}",
+                    "try read: " + vars.AslHelp.TryRead(out health, player.Health) + " " + health + ", "
+                        + vars.AslHelp.TryRead<int>(out typo, player.Healht) + "\r\n");
                 vars.AslHelp.Load();
             }
 

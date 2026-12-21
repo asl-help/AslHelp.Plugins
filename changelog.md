@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Added
 - Added brackets for a member whose name isn't a C# identifier, like `stats["Is Dead?"]`. After a map, text in brackets is still a key.
+- Added `TryRead(out hp, chain)` and `TryRead<int>(out hp, chain)` for a chain that may not read yet. They read the chain once like `Read`, but return `false` instead of throwing for a misspelled member or a null object on the way.
 
 ### Changed
 - Made `Initialize` accept the options of an object in any casing, like `new { GameName = "Game" }`. Options files still need the exact spelling.

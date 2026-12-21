@@ -340,6 +340,33 @@ public sealed class ScriptCompilerTests
         Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("True,1234,False,0,True,True,True,5678,True,MZ,True,True,True,5678"));
     }
 
+    // The binder picks the untyped TryRead for an object variable and TryRead<int> for an int variable, with or without the type argument.
+    [Test]
+    public void Script_CompiledAsCSharp5_ProbesChainsWithTryRead()
+    {
+        _host.Game = _game;
+        Vars["Root"] = new MemberChain(SampleObject.CreateWorld().Path);
+        var run = Compile("""
+            public static object Run(dynamic plugin, dynamic vars)
+            {
+                plugin.Initialize();
+                var player = vars.Root.Player;
+                object position;
+                bool read = plugin.TryRead(out position, player.Position);
+                int health;
+                bool readTyped = plugin.TryRead<int>(out health, player.Health);
+                object typo;
+                bool failed = plugin.TryRead(out typo, player.Healht);
+                int inferred;
+                bool readInferred = plugin.TryRead(out inferred, player.Health);
+                return read + "," + ((dynamic)position).Y + "," + readTyped + "," + health + "," + failed + "," + (typo == null)
+                    + "," + readInferred + "," + inferred;
+            }
+            """);
+
+        Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("True,2,True,100,False,True,True,100"));
+    }
+
     // A script indexes Modules by name and enumerates it through dynamic.
     [Test]
     public void Script_CompiledAsCSharp5_ListsModules()

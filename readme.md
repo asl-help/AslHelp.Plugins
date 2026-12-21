@@ -185,6 +185,7 @@ shutdown
 | member that isn't a C# name | `stats["Is Dead?"]`, `stats.Spawn["Max HP"]`. After a map, text in brackets is a key, like `stats.Bosses["final"]`. |
 | watcher | `Watchers["hp"] = stats.Hp`, then `current.hp`, `old.hp`, `Watchers["hp"].Changed`. `Watch(stats.Hp)` for a list of the script. |
 | one-off read | `Read(stats.Hp)`, `Read<int>(stats.Hp)` |
+| one-off read that may fail | `TryRead(out hp, stats.Hp)`, `TryRead<int>(out hp, stats.Hp)` return `false` instead of throwing |
 | struct | `Watchers["pos"] = stats.Spawn`, then `current.pos.X`, `old.pos.X` |
 | packages | `Unreal.GetPackages()`, `Unreal.GetPackage("/Script/Game")` (`"Game"` on Unreal Engine 3) |
 | classes | `package.GetClass("Item")`, `package.Item`, `package.GetClasses()` |
