@@ -116,6 +116,24 @@ public sealed class PluginPlayerTests
         }
     }
 
+    // A package, a class and a property each match a name in another letter case and keep the name of the game.
+    [Test]
+    public void GetPackage_NamesInAnotherCase_FindThePackageTheClassAndTheProperty()
+    {
+        using var player = FixturePlayer.Lock();
+        dynamic plugin = Init(player);
+
+        var package = plugin.Unreal.GetPackage("/script/fixture");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(package.ToString(), Is.EqualTo("/Script/Fixture"));
+            Assert.That(package.GetClass("fixturedata").ToString(), Is.EqualTo("FixtureData"));
+            Assert.That(package.fixturedata.ToString(), Is.EqualTo("FixtureData"));
+            Assert.That(package.FixtureData.GetProperty("intvalue").ToString(), Does.StartWith("IntProperty IntValue @ 0x"));
+        }
+    }
+
     // Each failed lookup throws the text of the library at the line of the script.
     [Test]
     public void GetPackage_AnUnknownNameOrClass_ThrowsWithTheNames()
