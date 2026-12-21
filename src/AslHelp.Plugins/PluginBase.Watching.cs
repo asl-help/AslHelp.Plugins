@@ -5,6 +5,7 @@ using AslHelp.Plugins.Members;
 using AslHelp.Plugins.Watching;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using ReadStringType = LiveSplit.ComponentUtil.ReadStringType;
 
 namespace AslHelp.Plugins;
@@ -388,6 +389,63 @@ public abstract partial class PluginBase
         ThrowIfNotReady();
 
         return chain.Read<T>().Unwrap();
+    }
+
+    /// <summary>
+    ///     Reads the value at the end of a chain once like <see cref="Read(MemberChain)"/>, but returns <see langword="false"/> instead
+    ///     of throwing when the chain doesn't read.
+    /// </summary>
+    /// <remarks>
+    ///     A chain doesn't read when a member is misspelled, an object on the way is null or a read of the game fails.
+    ///     A wrong argument still throws, like a null chain.
+    /// </remarks>
+    /// <param name="value">The value. <see langword="null"/> when the chain didn't read.</param>
+    /// <param name="chain">The chain, like <c>vars.AslHelp.Unreal.GWorld.GameState.Level</c>.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the chain read.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="chain"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     <see cref="Initialize()"/> didn't run yet or <see cref="Shutdown"/> already ran.
+    /// </exception>
+    public bool TryRead(out object? value, MemberChain chain)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        ThrowIfNotReady();
+
+        bool read = chain.Read().TryUnwrap(out value);
+        value = ScriptValue.From(value);
+
+        return read;
+    }
+
+    /// <summary>
+    ///     Reads the value of type <typeparamref name="T"/> at the end of a chain once like <see cref="Read{T}(MemberChain)"/>, but
+    ///     returns <see langword="false"/> instead of throwing when the chain doesn't read or its value isn't a <typeparamref name="T"/>.
+    /// </summary>
+    /// <remarks>
+    ///     A wrong argument still throws, like a null chain.
+    /// </remarks>
+    /// <typeparam name="T">The type of the value, like <see langword="int"/>.</typeparam>
+    /// <param name="value">The value. The default of <typeparamref name="T"/> when the chain didn't read.</param>
+    /// <param name="chain">The chain.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the chain read a <typeparamref name="T"/>.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="chain"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     <see cref="Initialize()"/> didn't run yet or <see cref="Shutdown"/> already ran.
+    /// </exception>
+    public bool TryRead<T>([MaybeNullWhen(false)] out T value, MemberChain chain)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        ThrowIfNotReady();
+
+        return chain.Read<T>().TryUnwrap(out value);
     }
 }
 

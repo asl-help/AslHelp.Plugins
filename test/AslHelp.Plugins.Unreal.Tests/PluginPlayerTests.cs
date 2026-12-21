@@ -210,6 +210,26 @@ public sealed class PluginPlayerTests
         }
     }
 
+    // The misspelled member of the real class returns false instead of throwing and the member next to it reads.
+    [Test]
+    public void TryRead_AMisspelledMemberAndAnExistingOne_ReturnsFalseAndTrue()
+    {
+        using var player = FixturePlayer.Lock();
+        dynamic plugin = Init(player);
+        var data = plugin.Unreal.GWorld.AuthorityGameMode.FixtureData;
+
+        bool failed = plugin.TryRead(out object? typo, data.Hpp);
+        bool read = plugin.TryRead<int>(out int intValue, data.IntValue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failed, Is.False);
+            Assert.That(typo, Is.Null);
+            Assert.That(read, Is.True);
+            Assert.That(intValue, Is.EqualTo(1337));
+        }
+    }
+
     // EngineVersion is the detected version and ProfileName the resource name of the shipped document.
     [Test]
     public void Unreal_RealPlayer_GivesTheEngineVersionAndTheProfileName()
