@@ -167,7 +167,6 @@ public sealed class UdkLiveSplitTests
                     intValue.Name = "intValue";
                     vars.Watchers = new MemoryWatcherList { intValue };
                     vars.Log("facts: " + vars.AslHelp.Unreal.EngineVersion + ", " + vars.AslHelp.Unreal.ProfileName);
-                    vars.AslHelp.Load();
                 }
                 catch (Exception ex)
                 {

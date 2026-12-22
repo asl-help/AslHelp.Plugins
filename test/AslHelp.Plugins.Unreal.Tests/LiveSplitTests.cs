@@ -428,7 +428,6 @@ public sealed class LiveSplitTests
                 vars.Log("lookup: " + package + ", " + itemClass + ", " + package.FixtureData.GetProperty("Hp") + ", " + data.Hp);
                 vars.Log("facts: " + vars.AslHelp.Unreal.EngineVersion + ", " + vars.AslHelp.Unreal.ProfileName);
                 vars.Module = vars.AslHelp.Memory.MainModule.Name;
-                vars.AslHelp.Load();
             }
 
             update

@@ -237,7 +237,6 @@ public sealed class LiveSplitTests
                 {
                     IntPtr counter = new IntPtr(long.Parse(File.ReadAllText(@"{{rootPath}}")));
                     vars.AslHelp.Watchers["counter"] = vars.AslHelp.Watch<int>(counter);
-                    vars.AslHelp.Load();
                 }
                 catch (Exception ex)
                 {

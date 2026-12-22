@@ -409,7 +409,6 @@ public sealed class LiveSplitTests
                     @"{{resultPath}}",
                     "try read: " + vars.AslHelp.TryRead(out health, player.Health) + " " + health + ", "
                         + vars.AslHelp.TryRead<int>(out typo, player.Healht) + "\r\n");
-                vars.AslHelp.Load();
             }
 
             update

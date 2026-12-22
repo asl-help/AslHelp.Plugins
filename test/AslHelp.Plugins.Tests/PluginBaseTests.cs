@@ -61,7 +61,6 @@ public sealed class PluginBaseTests
 
     // Every member a script calls after startup {} needs Initialize first.
     [TestCase("Update")]
-    [TestCase("Load")]
     [TestCase("Exit")]
     [TestCase("Watchers")]
     [TestCase("Game get")]
@@ -242,20 +241,6 @@ public sealed class PluginBaseTests
             Assert.That(() => plugin.Game, Throws.InvalidOperationException.With.Message.Contains("shutdown {}"));
             Assert.That(plugin.Update, Throws.InvalidOperationException.With.Message.Contains("shutdown {}"));
         }
-    }
-
-    // Load doesn't read a watcher.
-    [Test]
-    public void Load_AfterInitialize_DoesNothing()
-    {
-        FakePlugin plugin = new(new FakeScriptHost { Game = CurrentProcess() });
-        plugin.Initialize();
-        FakeWatcherSource<int> source = new(1);
-        plugin.Watchers["hp"] = source;
-
-        plugin.Load();
-
-        Assert.That(source.Created[0].Reads, Is.Zero);
     }
 
     // Process 0 is the idle process, which OpenProcess always refuses.
@@ -772,11 +757,6 @@ public sealed class PluginBaseTests
             case "Update":
             {
                 plugin.Update();
-                break;
-            }
-            case "Load":
-            {
-                plugin.Load();
                 break;
             }
             case "Exit":
