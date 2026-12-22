@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [1.0.0-preview.3] - 2026-12-22
+
 ### Added
 - Added brackets for a member whose name isn't a C# identifier, like `stats["Is Dead?"]`. After a map, text in brackets is still a key.
 - Added `TryRead(out hp, chain)` and `TryRead<int>(out hp, chain)` for a chain that may not read yet. They read the chain once like `Read`, but return `false` instead of throwing for a misspelled member or a null object on the way.
@@ -52,6 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `PluginBase.ScriptFolder` returns the folder of the script to an engine plugin.
 - The plugins build on AslHelp.Memory and AslHelp.Engines 1.0.0-preview.3, AslHelp.Results, AslHelp.Logging and AslHelp.Options 1.0.0-preview.2 and System.Text.Json 10.0.16.
 
-[Unreleased]: https://github.com/asl-help/AslHelp.Plugins/compare/1.0.0-preview.2...HEAD
+[Unreleased]: https://github.com/asl-help/AslHelp.Plugins/compare/1.0.0-preview.3...HEAD
+[1.0.0-preview.3]: https://github.com/asl-help/AslHelp.Plugins/compare/1.0.0-preview.2...1.0.0-preview.3
 [1.0.0-preview.2]: https://github.com/asl-help/AslHelp.Plugins/compare/1.0.0-preview.1...1.0.0-preview.2
 [1.0.0-preview.1]: https://github.com/asl-help/AslHelp.Plugins/releases/tag/1.0.0-preview.1
