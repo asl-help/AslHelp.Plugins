@@ -194,7 +194,7 @@ shutdown
 | subclasses | `klass.GetDerivedClasses()` |
 | version and profile | `Unreal.EngineVersion` (like `4.19.2` or `3.7258` for a UDK build) and `Unreal.ProfileName` (the picked document) |
 
-`vars.Log` writes a package and a class as their name. `vars.Log(klass.GetProperty("Hp"))` writes `IntProperty Hp @ 0x88 (4 bytes)` and `vars.Log(stats.Hp)` writes `GWorld.AuthorityGameMode.Stats.Hp`. A class written as a member of a package, like `package.Item`, only works for a name that isn't a member of the package itself (`Name`, `Address`, `GetClass`, `GetClasses`). Use `GetClass` for those.
+`vars.Log` writes a package and a class as their name. `vars.Log(klass.GetProperty("Hp"))` writes `IntProperty Hp @ 0x88 (4 bytes)` and `vars.Log(stats.Hp)` writes `GWorld.AuthorityGameMode.Stats.Hp`. A class written as a member of a package, like `package.Item`, only works for a name that isn't a member of the package itself (`Name`, `Address`, `GetClass`, `GetClasses`). Use `GetClass` for those. `GetPackage`, `GetClass` and `GetProperty` find a name in any letter case, but a class or a property with the exact name wins.
 
 A chain doesn't read on its own. Register it as a watcher and read `current` or read it once with `Read`. Names match ignoring case, but the exact name wins. `Count` after an array, set or map reads the number of its items. After an object it reads the member `Count`.
 

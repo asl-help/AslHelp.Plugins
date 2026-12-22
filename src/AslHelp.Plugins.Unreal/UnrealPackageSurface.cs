@@ -37,8 +37,11 @@ public sealed class UnrealPackageSurface : DynamicMembers
     public string Name => _package.Name;
 
     /// <summary>
-    ///     Finds the loaded class of the package called <paramref name="name"/>, compared ordinally.
+    ///     Finds the loaded class of the package called <paramref name="name"/>.
     /// </summary>
+    /// <remarks>
+    ///     Ignores case like the engine, but a class with the exact name wins.
+    /// </remarks>
     /// <param name="name">The name of the class without a prefix, like <c>Actor</c>.</param>
     /// <returns>
     ///     The class.

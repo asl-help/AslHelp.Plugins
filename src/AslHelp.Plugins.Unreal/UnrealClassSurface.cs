@@ -83,8 +83,11 @@ public sealed class UnrealClassSurface
     }
 
     /// <summary>
-    ///     Finds the property called <paramref name="name"/> on this class or a class up its super chain, compared ordinally.
+    ///     Finds the property called <paramref name="name"/> on this class or a class up its super chain.
     /// </summary>
+    /// <remarks>
+    ///     Ignores case like the engine, but a property with the exact name wins.
+    /// </remarks>
     /// <param name="name">The name of the property.</param>
     /// <returns>
     ///     The property.
