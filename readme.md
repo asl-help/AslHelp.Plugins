@@ -183,9 +183,9 @@ shutdown
 | one-off read | `Read(stats.Hp)`, `Read<int>(stats.Hp)` |
 | one-off read that may fail | `TryRead(out hp, stats.Hp)`, `TryRead<int>(out hp, stats.Hp)` return `false` instead of throwing |
 | struct | `Watchers["pos"] = stats.Spawn`, then `current.pos.X`, `old.pos.X` |
-| packages | `Unreal.GetPackages()`, `Unreal.GetPackage("/Script/Game")` (`"Game"` on Unreal Engine 3) |
-| classes | `package.GetClass("Item")`, `package.Item`, `package.GetClasses()` |
-| members | `klass.GetProperty("Hp")`, `klass.GetProperties()` |
+| packages | `Unreal.GetPackages()`, `Unreal.GetPackage("/Script/Game")` (`"Game"` on Unreal Engine 3), each with `Name` and `Address` |
+| classes | `package.GetClass("Item")`, `package.Item`, `package.GetClasses()`, each with `Name` and `Address` |
+| members | `klass.GetProperty("Hp")`, `klass.GetProperties()`, each with `Name`, `ClassName` (like `IntProperty`), `Offset`, `ElementSize` and `Address` |
 | live objects | `klass.GetInstances()[0].ItemName`, each instance starts a chain |
 | subclasses | `klass.GetDerivedClasses()` |
 | version and profile | `Unreal.EngineVersion` (like `4.19.2` or `3.7258` for a UDK build) and `Unreal.ProfileName` (the picked document) |
@@ -321,7 +321,7 @@ The `versions` option lists the versions of the game in order. A version has a `
 }
 ```
 
-`vars.AslHelp.Version` is the 1st version that matches or `""` when none does. The plugin logs it once per game process. When none matches, it also logs the hash and the memory size of the main module to copy into the option. `GetHash()` and `GetMemorySize()` return the hash and the memory size of the main module. `GetHash("dlc.dll")` returns the hash of another module.
+`vars.AslHelp.Version` is the 1st version that matches or `""` when none does. The plugin logs it once per game process. When none matches, it also logs the hash and the memory size of the main module to copy into the option. `GetHash()` and `GetMemorySize()` return the hash and the memory size of the main module. `GetHash("dlc.dll")` and `GetMemorySize("dlc.dll")` do the same for another module.
 
 A plain `switch` sets up the watchers of each version:
 
@@ -351,6 +351,7 @@ init
 | `Current`, `Old` | the last line and the last line of the update before |
 | `Changed` | true when a line arrived |
 | `Contains("loaded")` | true when a line of the latest update contains the text |
+| `Path` | the full path of the file |
 
 A file that got shorter gets read from the top again, like the new log of a game that started again. The same file returns the same watcher.
 
