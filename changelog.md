@@ -11,8 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `TryRead(out hp, chain)` and `TryRead<int>(out hp, chain)` for a chain that may not read yet. They read the chain once like `Read`, but return `false` instead of throwing for a misspelled member or a null object on the way.
 
 ### Changed
+- **Breaking:** Made every lookup of a package, a class, a subsystem, a property or a member case-sensitive. `stats.hp` doesn't find `Hp` and `items.count` doesn't read the number of items.
 - Made `Initialize` accept the options of an object in any casing, like `new { GameName = "Game" }`. Options files still need the exact spelling.
-- The plugins build on AslHelp.Engines 1.0.0-preview.4.
+- The plugins build on AslHelp.Engines 1.0.0-preview.5.
 
 ## [1.0.0-preview.2] - 2026-12-18
 

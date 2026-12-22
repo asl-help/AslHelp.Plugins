@@ -30,13 +30,22 @@ public sealed class StructMembersTests
         }
     }
 
-    // A name matches ignoring case like the names of the engines, so current.pos.x reads X.
+    // == on 2 dynamic objects compares references, so current.t.Location == old.t.Location needs the same object from both reads.
     [Test]
-    public void Member_ANameInAnotherCase_FindsTheMember()
+    public void Member_ANestedStructReadTwice_ReturnsTheSameObject()
+    {
+        dynamic transform = new StructMembers(new StructValue("Transform", ["Location"], [Vector(4f, 5f, 6f)]));
+
+        Assert.That((bool)(transform.Location == transform.Location), Is.True);
+    }
+
+    // A lookup is case-sensitive like in the engines. The message lists the members in the right case.
+    [Test]
+    public void Member_ANameInAnotherCase_ThrowsWithTheNames()
     {
         dynamic position = new StructMembers(Vector(1f, 2f, 3f));
 
-        Assert.That((float)position.y, Is.EqualTo(2f));
+        Assert.That(() => _ = position.y, Throws.InvalidOperationException.With.Message.EqualTo("Vector doesn't have a member y. Members: X, Y, Z."));
     }
 
     // 2 members that only differ by case each read with their exact name.
@@ -49,7 +58,6 @@ public sealed class StructMembersTests
         {
             Assert.That((int)value.Id, Is.EqualTo(1));
             Assert.That((int)value.ID, Is.EqualTo(2));
-            Assert.That((int)value.id, Is.EqualTo(1));
         }
     }
 

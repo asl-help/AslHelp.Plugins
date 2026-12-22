@@ -16,7 +16,7 @@ namespace AslHelp.Plugins.Tests.Sample;
 ///     outside the repo can build on them. A member is a number, a <see cref="string"/>, an <see cref="Address"/>,
 ///     another object, <see langword="null"/> for an object that isn't there, a <see cref="List{T}"/> of items,
 ///     a <see cref="Dictionary{TKey, TValue}"/> of items by key or a <see cref="StructValue"/>.
-///     A member name matches ignoring case, but the exact name wins, like the names of a real engine.
+///     Names are case-sensitive, like in a real engine.
 /// </remarks>
 /// <param name="name">The name of the object, which starts the text of its path.</param>
 /// <param name="className">The name of the class of the object.</param>
@@ -115,7 +115,7 @@ file sealed class SamplePath(
                 }
                 case (MemberStep member, SampleObject obj):
                 {
-                    if (!TryGetMember(obj, member.Name, out current))
+                    if (!obj.Members.TryGetValue(member.Name, out current))
                     {
                         return new MissingMemberError(obj.ClassName, member.Name);
                     }
@@ -132,7 +132,7 @@ file sealed class SamplePath(
                     break;
                 }
                 // Read a Count member after a collection as the number of its items, like the engines do.
-                case (MemberStep member, ICollection collection) when string.Equals(member.Name, CountName, StringComparison.OrdinalIgnoreCase):
+                case (MemberStep member, ICollection collection) when member.Name == CountName:
                 {
                     current = collection.Count;
                     break;
@@ -184,25 +184,6 @@ file sealed class SamplePath(
     public override string ToString()
     {
         return root.Name + string.Concat<SampleStep>(steps);
-    }
-
-    private static bool TryGetMember(SampleObject obj, string name, out object? member)
-    {
-        if (obj.Members.TryGetValue(name, out member))
-        {
-            return true;
-        }
-
-        foreach (var pair in obj.Members)
-        {
-            if (string.Equals(pair.Key, name, StringComparison.OrdinalIgnoreCase))
-            {
-                member = pair.Value;
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private SamplePath Start(int stepCount)

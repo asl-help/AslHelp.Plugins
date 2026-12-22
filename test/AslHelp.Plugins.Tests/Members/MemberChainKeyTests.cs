@@ -129,19 +129,21 @@ public sealed class MemberChainKeyTests
         Assert.That(size.ToString(), Is.EqualTo("World.Player.Größe_日本"));
     }
 
-    // A member name matches ignoring case like the names of the engines, but a member with the exact name wins.
+    // A chain passes each member to the engine as the script wrote it. A member or Count in another case fails the read.
     [Test]
-    public void Member_AnotherCase_FindsTheMemberAndTheExactNameWins()
+    public void Member_AnotherCase_FailsTheRead()
     {
         dynamic chain = Player();
+
         object health = chain.health;
-        object other = chain.HEALTH;
-        ((SampleObject)_world.Members["Player"]!).Members["health"] = 5;
+        object x = chain.Position.x;
+        object count = chain.Items.count;
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(((MemberChain)other).Read().Unwrap(), Is.EqualTo(100));
-            Assert.That(((MemberChain)health).Read().Unwrap(), Is.EqualTo(5));
+            Assert.That(((MemberChain)health).Read().UnwrapErr().Message, Is.EqualTo("Player doesn't have a member health."));
+            Assert.That(((MemberChain)x).Read().UnwrapErr().Message, Is.EqualTo("Vector doesn't have a member x."));
+            Assert.That(((MemberChain)count).Read().UnwrapErr().Message, Is.EqualTo("World.Player.Items doesn't take .count."));
         }
     }
 
