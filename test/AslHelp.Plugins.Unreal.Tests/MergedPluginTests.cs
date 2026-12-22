@@ -172,6 +172,7 @@ public sealed class MergedPluginTests
                     "AslHelp.Plugins.Unreal.UnrealPropertySurface",
                     "AslHelp.Plugins.Unreal.UnrealSurface",
                     "AslHelp.Plugins.Watching.FileWatcher",
+                    "AslHelp.Plugins.Watching.PluginArrayWatcher`1",
                     "AslHelp.Plugins.Watching.PluginStringWatcher",
                     "AslHelp.Plugins.Watching.PluginWatcher",
                     "AslHelp.Plugins.Watching.PluginWatcher`1",

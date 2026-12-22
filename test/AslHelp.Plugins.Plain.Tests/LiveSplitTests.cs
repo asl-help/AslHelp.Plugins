@@ -29,6 +29,9 @@ public sealed class LiveSplitTests
     // The script writes this line once the watcher saw the counter of the target change.
     private static readonly Regex _counterLine = new(@"\[info\] \[Plain\] counter: (\d+) -> (\d+)$");
 
+    // The script writes this line once the array watcher saw the counter of the target change.
+    private static readonly Regex _valuesLine = new(@"\[info\] \[Plain\] values: (\d+) -> (\d+)$");
+
     private bool _exited;
     private string? _folder;
     private string[] _lines = [];
@@ -64,7 +67,7 @@ public sealed class LiveSplitTests
 
             try
             {
-                WaitForCounterLine(process, logPath, resultPath);
+                WaitForLines(process, logPath, resultPath);
             }
             finally
             {
@@ -91,7 +94,19 @@ public sealed class LiveSplitTests
     [Test]
     public void Script_WatchesAValueOfTheTarget_LogsItsChange()
     {
-        var match = _lines.Select(static line => _counterLine.Match(line)).FirstOrDefault(static match => match.Success);
+        AssertCountsUp(_counterLine);
+    }
+
+    // The script reads Old[0] and Current[0] of an array watcher of the merged plugin through dynamic and sees the counter go up.
+    [Test]
+    public void Script_WatchesAnArrayOfTheTarget_LogsItsChange()
+    {
+        AssertCountsUp(_valuesLine);
+    }
+
+    private void AssertCountsUp(Regex changeLine)
+    {
+        var match = _lines.Select(line => changeLine.Match(line)).FirstOrDefault(static match => match.Success);
 
         Assert.That(match, Is.Not.Null, Describe);
 
@@ -116,7 +131,7 @@ public sealed class LiveSplitTests
             """;
     }
 
-    private void WaitForCounterLine(Process process, string logPath, string resultPath)
+    private void WaitForLines(Process process, string logPath, string resultPath)
     {
         var clock = Stopwatch.StartNew();
 
@@ -125,7 +140,7 @@ public sealed class LiveSplitTests
             _lines = LiveSplitFolder.ReadLines(logPath);
             _resultLines = LiveSplitFolder.ReadLines(resultPath);
 
-            bool done = _lines.Any(static line => _counterLine.IsMatch(line));
+            bool done = _lines.Any(static line => _counterLine.IsMatch(line)) && _lines.Any(static line => _valuesLine.IsMatch(line));
             if (done || process.HasExited || clock.Elapsed > _timeout)
             {
                 return;
@@ -223,7 +238,8 @@ public sealed class LiveSplitTests
                 {
                     vars.AslHelp = Assembly.Load(File.ReadAllBytes("Components/{{PluginFile}}")).CreateInstance("Plugin");
                     vars.AslHelp.Initialize("plain.jsonc");
-                    vars.Logged = false;
+                    vars.CounterLogged = false;
+                    vars.ValuesLogged = false;
                 }
                 catch (Exception ex)
                 {
@@ -237,6 +253,7 @@ public sealed class LiveSplitTests
                 {
                     IntPtr counter = new IntPtr(long.Parse(File.ReadAllText(@"{{rootPath}}")));
                     vars.AslHelp.Watchers["counter"] = vars.AslHelp.Watch<int>(counter);
+                    vars.AslHelp.Watchers["values"] = vars.AslHelp.WatchArray<int>(1, counter);
                 }
                 catch (Exception ex)
                 {
@@ -248,11 +265,18 @@ public sealed class LiveSplitTests
             {
                 vars.AslHelp.Update();
                 var counter = vars.AslHelp.Watchers["counter"];
+                var values = vars.AslHelp.Watchers["values"];
 
-                if (!vars.Logged && counter.Changed && counter.Old != 0)
+                if (!vars.CounterLogged && counter.Changed && counter.Old != 0)
                 {
                     vars.Log("counter: " + counter.Old + " -> " + counter.Current);
-                    vars.Logged = true;
+                    vars.CounterLogged = true;
+                }
+
+                if (!vars.ValuesLogged && values.Changed && values.Old != null)
+                {
+                    vars.Log("values: " + values.Old[0] + " -> " + values.Current[0]);
+                    vars.ValuesLogged = true;
                 }
             }
 

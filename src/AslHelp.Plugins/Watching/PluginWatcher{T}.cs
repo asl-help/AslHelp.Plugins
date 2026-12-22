@@ -90,7 +90,7 @@ public sealed class PluginWatcher<T> : MemoryWatcher<T>
     }
 
     /// <summary>
-    ///     Sets both values to 0, so the next good read fills them and isn't a change.
+    ///     Sets both values to 0. The next good read fills <c>Current</c> and isn't a change.
     /// </summary>
     public override void Reset()
     {

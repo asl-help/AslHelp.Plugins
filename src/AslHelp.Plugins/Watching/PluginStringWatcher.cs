@@ -70,7 +70,7 @@ public sealed class PluginStringWatcher : StringWatcher
     }
 
     /// <summary>
-    ///     Sets both strings to <see langword="null"/>, so the next good read fills them and isn't a change.
+    ///     Sets both strings to <see langword="null"/>. The next good read fills <c>Current</c> and isn't a change.
     /// </summary>
     public override void Reset()
     {
