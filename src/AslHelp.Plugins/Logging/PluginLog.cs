@@ -96,7 +96,10 @@ internal sealed class PluginLog : IDisposable
 
         try
         {
-            FileSink file = new(fullPath, level ?? _level, maxLines, linesToErase);
+            var fileLevel = level ?? _level;
+            FileSinkOptions options = new() { Formatter = SinkFormatter.Create(fileLevel, includeTimestamp: true) };
+
+            FileSink file = new(fullPath, fileLevel, maxLines, linesToErase, options);
             var scriptSink = AddSink(file);
 
             lock (_files)

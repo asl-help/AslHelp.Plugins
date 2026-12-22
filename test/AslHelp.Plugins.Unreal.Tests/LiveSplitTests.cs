@@ -15,16 +15,16 @@ namespace AslHelp.Plugins.Unreal.Tests;
 public sealed class LiveSplitTests
 {
     // The 1st script writes this line once it saw replaced.txt, which the test writes after it replaced the plugin file.
-    private const string AfterReplaceLine = "[info] [Fixture] after replace: hp ";
+    private const string AfterReplaceLine = "[Fixture] after replace: hp ";
 
     // The 1st script writes this line once it saw a change of hp and ran 300 updates.
-    private const string DoneLine = "[info] [Fixture] done";
+    private const string DoneLine = "[Fixture] done";
 
     // The 1st script writes this line when old.hp and current.hp differ for the 1st time.
-    private const string HpChangedLine = "[info] [Fixture] hp changed";
+    private const string HpChangedLine = "[Fixture] hp changed";
 
     // The 2nd script writes this line after 300 updates of its own watcher list.
-    private const string PdbDoneLine = "[info] [Pdb] done: hp ";
+    private const string PdbDoneLine = "[Pdb] done: hp ";
 
     private const string PluginFile = "asl-help-unreal";
 

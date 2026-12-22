@@ -4,12 +4,15 @@ using NUnit.Framework;
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace AslHelp.Plugins.Tests.Logging;
 
 public sealed class PluginLogTests
 {
+    private static readonly Regex _timestamp = new(@"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\] ");
+
     private string _folder = "";
     private TraceRecorder? _trace;
 
@@ -47,10 +50,109 @@ public sealed class PluginLogTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(lines, Has.Length.EqualTo(3));
-            Assert.That(lines[0], Does.EndWith("[info] [asl-help] unreal version: 4.27.2"));
-            Assert.That(lines[1], Does.EndWith("[info] [Game] hp: 5"));
-            Assert.That(lines[2], Does.EndWith("[info] [Game] file: line"));
-            Assert.That(_trace!.Texts, Is.EqualTo(["[info] [asl-help] unreal version: 4.27.2", "[info] [Game] hp: 5"]));
+            Assert.That(lines[0], Does.Match(@"\d\] \[asl-help\] unreal version: 4\.27\.2$"));
+            Assert.That(lines[1], Does.Match(@"\d\] \[Game\] hp: 5$"));
+            Assert.That(lines[2], Does.Match(@"\d\] \[Game\] file: line$"));
+            Assert.That(_trace!.Texts, Is.EqualTo(["[asl-help] unreal version: 4.27.2", "[Game] hp: 5"]));
+        }
+    }
+
+    // At the information level, only an information line leaves its level out, in the LiveSplit log and in a file.
+    [Test]
+    public void Write_AtTheInformationLevel_LeavesTheLevelOutOfInformationLinesOnly()
+    {
+        WriteLines(LogLevel.Information, fileLevel: null);
+
+        string[] expected =
+        [
+            "[Game] hp: 5",
+            "[asl-help] version: 1.0",
+            "[warn] [asl-help] file missing: save.txt",
+            "[fail] [asl-help] read failed: hp",
+        ];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_trace!.Texts, Is.EqualTo(expected));
+            Assert.That(FileLines(), Is.EqualTo(expected));
+        }
+    }
+
+    // At the debug level, every line has its level.
+    [Test]
+    public void Write_AtTheDebugLevel_WritesTheLevelOfEveryLine()
+    {
+        WriteLines(LogLevel.Debug, fileLevel: null);
+
+        string[] expected =
+        [
+            "[info] [Game] hp: 5",
+            "[dbug] [asl-help] hash: 1234",
+            "[info] [asl-help] version: 1.0",
+            "[warn] [asl-help] file missing: save.txt",
+            "[fail] [asl-help] read failed: hp",
+        ];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_trace!.Texts.Skip(1), Is.EqualTo(expected), "The 1st line is the path of the log file.");
+            Assert.That(FileLines().Skip(1), Is.EqualTo(expected), "The 1st line is the path of the log file.");
+        }
+    }
+
+    // At the trace level, every line has its level and a script line also ends with its action and its line.
+    [Test]
+    public void Write_AtTheTraceLevel_WritesTheLevelAndTheLocation()
+    {
+        WriteLines(LogLevel.Trace, fileLevel: null);
+
+        string[] expected =
+        [
+            "[info] [Game] hp: 5 (update @ Game.asl:42)",
+            "[trce] [asl-help] read failed: 0x10",
+            "[dbug] [asl-help] hash: 1234",
+            "[info] [asl-help] version: 1.0",
+            "[warn] [asl-help] file missing: save.txt",
+            "[fail] [asl-help] read failed: hp",
+        ];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_trace!.Texts.Skip(1), Is.EqualTo(expected), "The 1st line is the path of the log file.");
+            Assert.That(FileLines().Skip(1), Is.EqualTo(expected), "The 1st line is the path of the log file.");
+        }
+    }
+
+    // A line follows the level of each sink, so the LiveSplit log and a file at another level write it in 2 forms.
+    [TestCase(LogLevel.Information, LogLevel.Trace, "[Game] hp: 5", "[info] [Game] hp: 5 (update @ Game.asl:42)")]
+    [TestCase(LogLevel.Debug, LogLevel.Information, "[info] [Game] hp: 5", "[Game] hp: 5")]
+    public void Write_WithAFileAtAnotherLevel_FollowsTheLevelOfEachSink(
+        LogLevel level,
+        LogLevel fileLevel,
+        string traceLine,
+        string fileLine)
+    {
+        WriteLines(level, fileLevel);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_trace!.Texts, Has.One.EqualTo(traceLine));
+            Assert.That(FileLines(), Has.One.EqualTo(fileLine));
+        }
+    }
+
+    // At the warning level, no information line reaches a sink and a warning has its level.
+    [Test]
+    public void Write_AtTheWarningLevel_WritesOnlyWarningsAndErrorsWithTheirLevel()
+    {
+        WriteLines(LogLevel.Warning, fileLevel: null);
+
+        string[] expected = ["[warn] [asl-help] file missing: save.txt", "[fail] [asl-help] read failed: hp"];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_trace!.Texts, Is.EqualTo(expected));
+            Assert.That(FileLines(), Is.EqualTo(expected));
         }
     }
 
@@ -175,5 +277,30 @@ public sealed class PluginLogTests
         }
 
         Assert.That(File.ReadAllText(path), Is.Empty);
+    }
+
+    // Return the lines of the file without their timestamp, which every line of a file starts with.
+    private string[] FileLines()
+    {
+        string[] lines = File.ReadAllLines(Path.Combine(_folder, "run.log"));
+        Assert.That(lines, Has.All.Matches<string>(_timestamp.IsMatch));
+
+        return [.. lines.Select(static line => _timestamp.Replace(line, ""))];
+    }
+
+    // Write 1 line of the script and 1 line of the plugin per level to the LiveSplit log and to a file.
+    private void WriteLines(LogLevel level, LogLevel? fileLevel)
+    {
+        FakeScriptHost host = new() { CurrentAction = "update", CurrentLine = 42 };
+
+        using PluginLog log = new("Game", level, _folder, host);
+        log.AddFile("run.log", fileLevel, maxLines: 100, linesToErase: 10).Unwrap();
+
+        log.WriteScript("hp: 5");
+        log.Write(LogLevel.Trace, "read failed: 0x10");
+        log.Write(LogLevel.Debug, "hash: 1234");
+        log.Write(LogLevel.Information, "version: 1.0");
+        log.Write(LogLevel.Warning, "file missing: save.txt");
+        log.Write(LogLevel.Error, "read failed: hp");
     }
 }

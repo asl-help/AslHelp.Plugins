@@ -42,7 +42,7 @@ public sealed class PluginBaseOptionsTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(_trace!.Texts, Does.Contain("[info] [Game] hp: 5"));
+            Assert.That(_trace!.Texts, Does.Contain("[Game] hp: 5"));
             Assert.That(_host.Settings, Is.Empty);
             Assert.That(Directory.GetFiles(_folder), Is.Empty);
         }
@@ -89,7 +89,7 @@ public sealed class PluginBaseOptionsTests
 
         plugin.Log("hp: 5");
 
-        Assert.That(_trace!.Texts, Does.Contain("[info] [Live] hp: 5"));
+        Assert.That(_trace!.Texts, Does.Contain("[Live] hp: 5"));
     }
 
     // The message has the full path, so the author sees which folder the plugin looked in.
@@ -343,7 +343,7 @@ public sealed class PluginBaseOptionsTests
         {
             Assert.That(plugin.EngineOptions.Value.EngineVersion, Is.EqualTo("4.27"));
             Assert.That(plugin.EngineOptions.Value.EngineBackend, Is.EqualTo(FakeBackend.Managed));
-            Assert.That(_trace!.Texts, Does.Contain("[info] [Live] hp: 5"));
+            Assert.That(_trace!.Texts, Does.Contain("[Live] hp: 5"));
         }
     }
 
@@ -449,7 +449,7 @@ public sealed class PluginBaseOptionsTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] hp: 5"]));
+            Assert.That(_trace!.Texts, Is.EqualTo(["[Game] hp: 5"]));
             Assert.That(_host.Settings, Has.Count.LessThanOrEqualTo(1));
         }
     }
@@ -464,7 +464,7 @@ public sealed class PluginBaseOptionsTests
         plugin.Initialize();
         plugin.Log("hp: 5");
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] hp: 5"]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[Game] hp: 5"]));
     }
 
     // A dictionary binds by its keys and skips the $schema key like the file.
@@ -476,7 +476,7 @@ public sealed class PluginBaseOptionsTests
         plugin.Initialize(new Dictionary<string, object?> { { "$schema", "x" }, { "gameName", "Live" } });
         plugin.Log("hp: 5");
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Live] hp: 5"]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[Live] hp: 5"]));
     }
 
     // A number serializes to a JSON number, which can't have options.
@@ -510,7 +510,7 @@ public sealed class PluginBaseOptionsTests
         plugin.Initialize("optionen ü.jsonc");
         plugin.Log("hp: 5");
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Spiel ü] hp: 5"]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[Spiel ü] hp: 5"]));
     }
 
     // 5000 settings in 1 file reach LiveSplit in the order of the file.

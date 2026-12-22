@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - **Breaking:** Made every lookup of a package, a class, a subsystem, a property or a member case-sensitive. `stats.hp` doesn't find `Hp` and `items.count` doesn't read the number of items.
 - **Breaking:** Made `WatchArray<T>` return a `PluginArrayWatcher<T>` instead of a `PluginWatcher`, so `Current` and `Old` are arrays without a cast.
 - Made `Initialize` accept the options of an object in any casing, like `new { GameName = "Game" }`. Options files still need the exact spelling.
+- Made the information lines of a log at the information level leave out `[info]`, like `[Game] hp: 5`. Warnings and errors still have their level. At `debug` and `trace`, every line has it.
 - The plugins build on AslHelp.Engines 1.0.0-preview.5.
 
 ### Removed

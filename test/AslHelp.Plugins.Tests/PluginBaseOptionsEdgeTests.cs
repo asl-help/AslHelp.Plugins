@@ -46,7 +46,7 @@ public sealed class PluginBaseOptionsEdgeTests
         plugin.Initialize(path);
         plugin.Log("hp: 5");
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Live] hp: 5"]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[Live] hp: 5"]));
     }
 
     // A file of only blanks or comments doesn't have an object, so it fails with the path like an empty file.
@@ -81,7 +81,7 @@ public sealed class PluginBaseOptionsEdgeTests
         plugin.Initialize(path);
         plugin.Log("hp: 5");
 
-        Assert.That(_trace!.Texts, Is.EqualTo([$"[info] [{name}] hp: 5"]));
+        Assert.That(_trace!.Texts, Is.EqualTo([$"[{name}] hp: 5"]));
     }
 
     // A setting tree nested deeper than the reader takes fails with the path instead of a stack overflow.
@@ -257,8 +257,8 @@ public sealed class PluginBaseOptionsEdgeTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] hp: 5"]));
-            Assert.That(File.ReadAllText(Path.Combine(_folder, "Game.log")), Does.Contain("[info] [Game] hp: 5"));
+            Assert.That(_trace!.Texts, Is.EqualTo(["[Game] hp: 5"]));
+            Assert.That(File.ReadAllText(Path.Combine(_folder, "Game.log")), Does.Match(@"\d\] \[Game\] hp: 5"));
         }
     }
 
@@ -356,7 +356,7 @@ public sealed class PluginBaseOptionsEdgeTests
         plugin.Log("hp: 5");
         plugin.Shutdown();
 
-        Assert.That(File.ReadAllText(Path.Combine(_folder, "run.log")), Does.Contain("[info] [Game] hp: 5"));
+        Assert.That(File.ReadAllText(Path.Combine(_folder, "run.log")), Does.Match(@"\d\] \[Game\] hp: 5"));
     }
 
     // A version with only a hash or only a memory size is enough. A version without the version key fails with its position.
@@ -394,7 +394,7 @@ public sealed class PluginBaseOptionsEdgeTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(plugin.EngineOptions.Value.EngineVersion, Is.EqualTo("4.27"));
-            Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Live] hp: 5"]));
+            Assert.That(_trace!.Texts, Is.EqualTo(["[Live] hp: 5"]));
         }
     }
 
@@ -440,7 +440,7 @@ public sealed class PluginBaseOptionsEdgeTests
         plugin.Initialize(new Dictionary<string, object> { { "GameName", "Live" }, { "gameName", "Other" } });
         plugin.Log("hp: 5");
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Other] hp: 5"]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[Other] hp: 5"]));
     }
 
     // An options file keeps exact keys, so a key in PascalCase isn't an option there.
@@ -487,7 +487,7 @@ public sealed class PluginBaseOptionsEdgeTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(plugin.Options.Value.Gamename, Is.EqualTo("other"));
-            Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Live] hp: 5"]));
+            Assert.That(_trace!.Texts, Is.EqualTo(["[Live] hp: 5"]));
         }
     }
 
@@ -504,7 +504,7 @@ public sealed class PluginBaseOptionsEdgeTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(schema.RootElement.GetProperty("properties").TryGetProperty("gameName", out _), Is.True);
-            Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Live] hp: 5"]));
+            Assert.That(_trace!.Texts, Is.EqualTo(["[Live] hp: 5"]));
         }
     }
 
