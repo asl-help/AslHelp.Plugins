@@ -190,6 +190,42 @@ public sealed class ScriptCompilerTests
         Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("23117,23117,1234,1234,MZ,hp,90,0,1234,MZ,hp,23117,1234,77,1234,1234,4321,5678,5,23117"));
     }
 
+    // The binder reads Current and Old of an array watcher as arrays for every location form, also while they are null.
+    [Test]
+    public void Script_CompiledAsCSharp5_ReadsArrayWatchersOfEveryLocationForm()
+    {
+        _host.Game = _game;
+        Vars["Block"] = _blocks.Allocate("MZ"u8.ToArray()).ToInt64();
+        var run = Compile("""
+            public static object Run(dynamic plugin, dynamic vars)
+            {
+                plugin.Initialize();
+                var watchers = new List<object>
+                {
+                    plugin.WatchArray<byte>(2, 0),
+                    plugin.WatchArray<byte>(2, "kernel32.dll", 0),
+                    plugin.WatchArray<byte>(2, plugin.Memory.MainModule, 0),
+                    plugin.WatchArray<byte>(2, new IntPtr(vars.Block)),
+                };
+
+                var results = new List<object>();
+                foreach (dynamic watcher in watchers)
+                {
+                    results.Add(watcher.Current == null);
+                    watcher.Update(plugin.Game);
+                    results.Add(watcher.Old == null);
+                    watcher.Update(plugin.Game);
+                    results.Add(watcher.Current.Length + watcher.Current[0] + watcher.Old[1]);
+                }
+
+                return string.Join(",", results);
+            }
+            """);
+
+        // The length 2 and the bytes of MZ, 77 and 90, add up to 169.
+        Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("True,True,169,True,True,169,True,True,169,True,True,169"));
+    }
+
     // The optional offset and size, the module defaults, a switch on Version and WatchFile bind under C# 5.
     [Test]
     public void Script_CompiledAsCSharp5_ScansAndDetectsTheVersion()

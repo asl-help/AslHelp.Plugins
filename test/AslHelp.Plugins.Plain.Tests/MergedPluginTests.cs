@@ -107,6 +107,7 @@ public sealed class MergedPluginTests
                     "AslHelp.Plugins.Settings.SettingsBuilder",
                     "AslHelp.Plugins.Timing.PluginTimer",
                     "AslHelp.Plugins.Watching.FileWatcher",
+                    "AslHelp.Plugins.Watching.PluginArrayWatcher`1",
                     "AslHelp.Plugins.Watching.PluginStringWatcher",
                     "AslHelp.Plugins.Watching.PluginWatcher",
                     "AslHelp.Plugins.Watching.PluginWatcher`1",

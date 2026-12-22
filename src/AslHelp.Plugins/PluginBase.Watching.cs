@@ -136,8 +136,7 @@ public abstract partial class PluginBase
     /// </summary>
     /// <remarks>
     ///     The path works like the path of <see cref="Watch{T}(long, int[])"/>. The watcher compares the values 1 by 1, so
-    ///     <c>Changed</c> is <see langword="true"/> when any value changed and an unchanged array keeps its object. <c>Current</c> is
-    ///     an array of <typeparamref name="T"/>.
+    ///     <c>Changed</c> is <see langword="true"/> when any value changed and an unchanged array keeps its object.
     /// </remarks>
     /// <typeparam name="T">The type of a value, like <see langword="int"/> or <see langword="float"/>.</typeparam>
     /// <param name="length">The number of values.</param>
@@ -156,7 +155,7 @@ public abstract partial class PluginBase
     ///     <typeparamref name="T"/> is <see cref="IntPtr"/>, <see cref="UIntPtr"/> or <see cref="Address"/>,
     ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran or LiveSplit isn't connected to a game.
     /// </exception>
-    public PluginWatcher WatchArray<T>(int length, long baseOffset, params int[] offsets)
+    public PluginArrayWatcher<T> WatchArray<T>(int length, long baseOffset, params int[] offsets)
         where T : unmanaged
     {
         ArgumentOutOfRangeException.ThrowIfNegative(length);
@@ -182,7 +181,7 @@ public abstract partial class PluginBase
     ///     <see cref="Initialize()"/> didn't run yet, <see cref="Shutdown"/> already ran, LiveSplit isn't connected to a game or the
     ///     module isn't loaded.
     /// </exception>
-    public PluginWatcher WatchArray<T>(int length, string module, long baseOffset, params int[] offsets)
+    public PluginArrayWatcher<T> WatchArray<T>(int length, string module, long baseOffset, params int[] offsets)
         where T : unmanaged
     {
         ArgumentOutOfRangeException.ThrowIfNegative(length);
@@ -203,7 +202,7 @@ public abstract partial class PluginBase
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="module"/> or <paramref name="offsets"/> is <see langword="null"/>.
     /// </exception>
-    public PluginWatcher WatchArray<T>(int length, PluginModule module, long baseOffset, params int[] offsets)
+    public PluginArrayWatcher<T> WatchArray<T>(int length, PluginModule module, long baseOffset, params int[] offsets)
         where T : unmanaged
     {
         ArgumentOutOfRangeException.ThrowIfNegative(length);
@@ -220,7 +219,7 @@ public abstract partial class PluginBase
     /// <param name="length">The number of values.</param>
     /// <param name="address">The address of the start.</param>
     /// <param name="offsets">The offset to add after each pointer read.</param>
-    public PluginWatcher WatchArray<T>(int length, IntPtr address, params int[] offsets)
+    public PluginArrayWatcher<T> WatchArray<T>(int length, IntPtr address, params int[] offsets)
         where T : unmanaged
     {
         ArgumentOutOfRangeException.ThrowIfNegative(length);

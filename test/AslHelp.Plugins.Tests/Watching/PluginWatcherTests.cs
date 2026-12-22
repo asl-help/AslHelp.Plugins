@@ -120,12 +120,15 @@ public sealed class PluginWatcherTests
         var block = _blocks.Allocate(BitConverter.GetBytes(5));
         MemoryWatcher<int> number = _plugin!.Watch<int>(block);
         StringWatcher text = _plugin.WatchString(4, ReadStringType.UTF8, block);
+        var array = _plugin.WatchArray<int>(1, block);
         var value = _plugin.Watch(new FakeWatcherSource<int>(5));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(number.Current, Is.Zero);
             Assert.That(text.Current, Is.Null);
+            Assert.That(array.Current, Is.Null);
+            Assert.That(array.Old, Is.Null);
             Assert.That(value.Current, Is.Null);
             Assert.That(value.Changed, Is.False);
         }
@@ -258,7 +261,7 @@ public sealed class PluginWatcherTests
         }
     }
 
-    // Reset clears both values like LiveSplit does, so the next read fills them again without a change.
+    // Reset clears both values like LiveSplit does. The next read fills Current again without a change.
     [Test]
     public void Reset_AfterAValue_ClearsBothAndTheNextReadIsNotAChange()
     {
@@ -358,26 +361,107 @@ public sealed class PluginWatcherTests
         Assert.That(() => watcher.Update(_game!), Throws.InvalidOperationException.With.Message.EqualTo("The pipe is closed."));
     }
 
-    // A new array with the same bytes isn't a change and keeps the array of the read before. 1 new element is a change.
+    // A read with equal values isn't a change and Current keeps its array. 1 new element is a change with a new array, which Current of
+    // the base type returns too.
     [Test]
     public void Update_AnArrayWithEqualContents_KeepsTheSameArrayAndIsNotAChange()
     {
         var block = _blocks.AllocateZeroed(16);
         var watcher = _plugin!.WatchArray<int>(4, block);
         _ = watcher.Update(_game!);
-        object first = watcher.Current;
+        int[]? first = watcher.Current;
 
         bool unchanged = watcher.Update(_game!);
-        object same = watcher.Current;
+        int[]? same = watcher.Current;
         Marshal.WriteInt32(block, 12, 5);
+        bool changed = watcher.Update(_game!);
+        MemoryWatcher untyped = watcher;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first, Is.EqualTo([0, 0, 0, 0]));
+            Assert.That(unchanged, Is.False);
+            Assert.That(same, Is.SameAs(first));
+            Assert.That(changed, Is.True);
+            Assert.That(watcher.Current, Is.EqualTo([0, 0, 0, 5]));
+            Assert.That(watcher.Old, Is.SameAs(first));
+            Assert.That(untyped.Current, Is.SameAs(watcher.Current));
+        }
+    }
+
+    // A failed read moves the last array to Old and sets null instead of an array of zeros. The 2nd failed read isn't a change.
+    [Test]
+    public void Update_AFailedArrayReadWithSetZeroOrNull_ClearsCurrentAndKeepsOld()
+    {
+        var block = _blocks.Allocate(BitConverter.GetBytes(5));
+        var root = _blocks.AllocatePointer(block);
+        var watcher = _plugin!.WatchArray<int>(1, root, 0);
+        _ = watcher.Update(_game!);
+
+        Marshal.WriteIntPtr(root, IntPtr.Zero);
+        bool cleared = watcher.Update(_game!);
+        var (current, old) = (watcher.Current, watcher.Old);
+        bool clearedAgain = watcher.Update(_game!);
+        Marshal.WriteIntPtr(root, block);
+        bool recovered = watcher.Update(_game!);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(watcher.FailAction, Is.EqualTo(MemoryWatcher.ReadFailAction.SetZeroOrNull));
+            Assert.That((cleared, clearedAgain, recovered), Is.EqualTo((true, false, true)));
+            Assert.That(current, Is.Null);
+            Assert.That(old, Is.EqualTo([5]));
+            Assert.That(watcher.Current, Is.EqualTo([5]));
+        }
+    }
+
+    // DontUpdate keeps both arrays on a failed read, so equal values after it aren't a change.
+    [Test]
+    public void Update_AFailedArrayReadWithDontUpdate_KeepsBothArrays()
+    {
+        var block = _blocks.Allocate(BitConverter.GetBytes(5));
+        var root = _blocks.AllocatePointer(block);
+        var watcher = _plugin!.WatchArray<int>(1, root, 0);
+        watcher.FailAction = MemoryWatcher.ReadFailAction.DontUpdate;
+        _ = watcher.Update(_game!);
+        Marshal.WriteInt32(block, 6);
+        _ = watcher.Update(_game!);
+
+        Marshal.WriteIntPtr(root, IntPtr.Zero);
+        bool failed = watcher.Update(_game!);
+        var (current, old) = (watcher.Current, watcher.Old);
+        Marshal.WriteIntPtr(root, block);
+        bool recovered = watcher.Update(_game!);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((failed, recovered), Is.EqualTo((false, false)));
+            Assert.That(current, Is.EqualTo([6]));
+            Assert.That(old, Is.EqualTo([5]));
+            Assert.That(watcher.Current, Is.EqualTo([6]));
+        }
+    }
+
+    // Reset clears both arrays to null, so the next read fills Current again without a change.
+    [Test]
+    public void Reset_AnArrayWatcher_ClearsBothAndTheNextReadIsNotAChange()
+    {
+        var block = _blocks.Allocate(BitConverter.GetBytes(5));
+        var watcher = _plugin!.WatchArray<int>(1, block);
+        _ = watcher.Update(_game!);
+        Marshal.WriteInt32(block, 6);
+        _ = watcher.Update(_game!);
+
+        watcher.Reset();
+        var (current, old) = (watcher.Current, watcher.Old);
         bool changed = watcher.Update(_game!);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(unchanged, Is.False);
-            Assert.That(same, Is.SameAs(first));
-            Assert.That(changed, Is.True);
-            Assert.That((int[])watcher.Current, Is.EqualTo([0, 0, 0, 5]));
+            Assert.That(current, Is.Null);
+            Assert.That(old, Is.Null);
+            Assert.That(changed, Is.False);
+            Assert.That(watcher.Current, Is.EqualTo([6]));
         }
     }
 

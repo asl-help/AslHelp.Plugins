@@ -41,9 +41,10 @@ public sealed class LiveSplitCompatibilityTests
         FakeWatcherSource<int> source = new(1);
         var hp = _plugin!.Watch<int>(number);
         var name = _plugin.WatchString(3, ReadStringType.UTF8, text);
+        var array = _plugin.WatchArray<int>(1, number);
         var chain = _plugin.Watch(source);
         MemoryWatcher<int> lives = new(number);
-        MemoryWatcherList watchers = [hp, name, chain, lives];
+        MemoryWatcherList watchers = [hp, name, array, chain, lives];
         watchers.UpdateAll(_game!);
 
         Marshal.WriteInt32(number, 6);
@@ -53,9 +54,13 @@ public sealed class LiveSplitCompatibilityTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That((hp.Changed, name.Changed, chain.Changed, lives.Changed), Is.EqualTo((true, true, true, true)));
+            Assert.That(
+                (hp.Changed, name.Changed, array.Changed, chain.Changed, lives.Changed),
+                Is.EqualTo((true, true, true, true, true)));
             Assert.That((hp.Current, name.Current, chain.Current, lives.Current), Is.EqualTo((6, "mp", 2, 6)));
             Assert.That((hp.Old, name.Old, chain.Old, lives.Old), Is.EqualTo((5, "hp", 1, 5)));
+            Assert.That(array.Current, Is.EqualTo([6]));
+            Assert.That(array.Old, Is.EqualTo([5]));
         }
     }
 
@@ -67,8 +72,9 @@ public sealed class LiveSplitCompatibilityTests
         var text = _blocks.Allocate([.. Encoding.UTF8.GetBytes("hp"), 0]);
         var hp = _plugin!.Watch<int>(number);
         var name = _plugin.WatchString(3, ReadStringType.UTF8, text);
+        var array = _plugin.WatchArray<int>(1, number);
         MemoryWatcher<int> lives = new(number);
-        MemoryWatcherList watchers = [hp, name, lives];
+        MemoryWatcherList watchers = [hp, name, array, lives];
         watchers.UpdateAll(_game!);
         List<string> events = [];
         hp.OnChanged += (old, current) => events.Add("hp");
@@ -77,14 +83,15 @@ public sealed class LiveSplitCompatibilityTests
         Marshal.WriteInt32(number, 6);
         Marshal.Copy(Encoding.UTF8.GetBytes("mp"), 0, text, 2);
         watchers.ResetAll();
-        var afterReset = (hp.Current, name.Current, lives.Current);
+        var afterReset = (hp.Current, name.Current, array.Current, lives.Current);
         watchers.UpdateAll(_game!);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(afterReset, Is.EqualTo((0, null as string, 0)));
-            Assert.That((hp.Changed, name.Changed, lives.Changed), Is.EqualTo((false, false, false)));
+            Assert.That(afterReset, Is.EqualTo((0, null as string, null as int[], 0)));
+            Assert.That((hp.Changed, name.Changed, array.Changed, lives.Changed), Is.EqualTo((false, false, false, false)));
             Assert.That((hp.Current, name.Current, lives.Current), Is.EqualTo((6, "mp", 6)));
+            Assert.That(array.Current, Is.EqualTo([6]));
             Assert.That(events, Is.Empty);
         }
     }

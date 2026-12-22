@@ -1,3 +1,4 @@
+using AslHelp.Plugins.Watching;
 using LiveSplit.ComponentUtil;
 using NUnit.Framework;
 using System;
@@ -187,9 +188,9 @@ public sealed class PluginBaseWatchTests
         }
     }
 
-    // The array compares its contents, so 1 changed element counts as a change.
+    // The array compares its contents, so 1 changed element counts as a change. Current and Old are arrays without a cast.
     [Test]
-    public void WatchArray_OneElementChanges_SetsChanged()
+    public void WatchArray_OneElementChanges_SetsChangedAndOld()
     {
         var block = _blocks.AllocateZeroed(16);
         var watcher = _plugin!.WatchArray<int>(4, block);
@@ -197,11 +198,30 @@ public sealed class PluginBaseWatchTests
 
         Marshal.WriteInt32(block, 12, 5);
         _ = watcher.Update(_game!);
+        int[]? current = watcher.Current;
+        int[]? old = watcher.Old;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(watcher.Changed, Is.True);
-            Assert.That((int[])watcher.Current, Is.EqualTo([0, 0, 0, 5]));
+            Assert.That(current, Is.EqualTo([0, 0, 0, 5]));
+            Assert.That(old, Is.EqualTo([0, 0, 0, 0]));
+        }
+    }
+
+    // Each location form returns the typed watcher. The 3 module forms read the MZ of the module.
+    [Test]
+    public void WatchArray_EveryLocationForm_ReturnsTheTypedWatcher()
+    {
+        byte[] mz = [0x4D, 0x5A];
+        var block = _blocks.Allocate(mz);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(UpdatedArray(_plugin!.WatchArray<byte>(2, 0)), Is.EqualTo(mz));
+            Assert.That(UpdatedArray(_plugin.WatchArray<byte>(2, "kernel32.dll", 0)), Is.EqualTo(mz));
+            Assert.That(UpdatedArray(_plugin.WatchArray<byte>(2, _plugin.Memory.MainModule, 0)), Is.EqualTo(mz));
+            Assert.That(UpdatedArray(_plugin.WatchArray<byte>(2, block)), Is.EqualTo(mz));
         }
     }
 
@@ -261,6 +281,13 @@ public sealed class PluginBaseWatchTests
                 () => _plugin!.WatchArray<UIntPtr>(2, IntPtr.Zero),
                 Throws.InvalidOperationException.With.Message.Contains("Memory.ReadPointer"));
         }
+    }
+
+    private byte[]? UpdatedArray(PluginArrayWatcher<byte> watcher)
+    {
+        _ = watcher.Update(_game!);
+
+        return watcher.Current;
     }
 
     private object? UpdatedCurrent(MemoryWatcher watcher)

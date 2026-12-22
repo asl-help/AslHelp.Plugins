@@ -484,6 +484,36 @@ public sealed class PluginBaseTests
         Assert.That(allocated, Is.LessThan(Iterations));
     }
 
+    // An array watcher of an address or a path keeps its array object while the values don't change, so a tick doesn't allocate.
+    [Test]
+    public void Update_WithArrayWatchersInTheSteadyState_AllocatesNothing()
+    {
+        const int Iterations = 1_000_000;
+
+        using NativeBlocks blocks = new();
+        FakePlugin plugin = new(new FakeScriptHost { Game = CurrentProcess() });
+        plugin.Initialize();
+        var block = blocks.AllocateZeroed(16);
+        plugin.Watchers["address"] = plugin.WatchArray<int>(4, block);
+        plugin.Watchers["path"] = plugin.WatchArray<int>(4, blocks.AllocatePointer(block), 0);
+        Dictionary<string, object?> current = [];
+        var watchers = plugin.Watchers;
+
+        AppDomain.MonitoringIsEnabled = true;
+        RunTicks(plugin, watchers, current, 10);
+        long allocated = long.MaxValue;
+        for (int run = 0; run < 3; run++)
+        {
+            long before = AllocatedBytes();
+            RunTicks(plugin, watchers, current, Iterations);
+            allocated = Math.Min(allocated, AllocatedBytes() - before);
+        }
+
+        plugin.Shutdown();
+
+        Assert.That(allocated, Is.LessThan(Iterations));
+    }
+
     // A chain of an int and a chain of a struct keep their values while the game doesn't change them, so MapTo doesn't box or wrap again.
     [Test]
     public void Update_WithAChainInTheSteadyState_AllocatesNothing()

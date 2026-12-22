@@ -8,7 +8,7 @@ namespace AslHelp.Plugins.Watching;
 
 /// <summary>
 ///     Represents a LiveSplit <see cref="MemoryWatcher"/> that gets its value from any watcher of AslHelp.Memory, like the
-///     watcher of a chain or of an array.
+///     watcher of a chain.
 /// </summary>
 /// <remarks>
 ///     Updates like <see cref="PluginWatcher{T}"/>. <c>Current</c> is <see langword="null"/> before the 1st good read.
@@ -71,7 +71,7 @@ public sealed class PluginWatcher : MemoryWatcher
     }
 
     /// <summary>
-    ///     Sets both values to <see langword="null"/>, so the next good read fills them and isn't a change.
+    ///     Sets both values to <see langword="null"/>. The next good read fills <c>Current</c> and isn't a change.
     /// </summary>
     public override void Reset()
     {

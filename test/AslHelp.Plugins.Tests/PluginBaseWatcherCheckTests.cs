@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
 using FailAction = AslHelp.Memory.Watching.FailAction;
 
 namespace AslHelp.Plugins.Tests;
@@ -108,6 +109,29 @@ public sealed class PluginBaseWatcherCheckTests
         Assert.That(
             WatcherLines("World.Boss.Health").Select(static line => line.Text),
             Is.EqualTo(["watcher World.Boss.Health: Can't read World.Boss.Health: World.Boss is null."]));
+    }
+
+    // An array watcher without a name logs under its text, which has the type, the length and the path of the array.
+    [Test]
+    public void UpdateAll_AnArrayWatcherWithoutANameThatFailsAndReadsAgain_LogsUnderItsText()
+    {
+        var root = _blocks.AllocatePointer(IntPtr.Zero);
+        var watcher = _plugin!.WatchArray<int>(4, root, 8);
+        MemoryWatcherList watchers = [watcher];
+
+        UpdateAll(watchers, 100);
+        Marshal.WriteIntPtr(root, _blocks.AllocateZeroed(24));
+        UpdateAll(watchers, 100);
+
+        string label = watcher.ToString();
+        var lines = WatcherLines(label);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(label, Does.StartWith("Int32[4] at 0x"));
+            Assert.That(lines.Select(static line => line.Type), Is.EqualTo([TraceEventType.Warning, TraceEventType.Information]));
+            Assert.That(lines.Last().Text, Is.EqualTo($"watcher {label}: ok"));
+        }
     }
 
     // DontUpdate still logs the reason and the script keeps the last good value.
