@@ -391,11 +391,11 @@ A parent comes before its children and an id can only be added once. A parent ca
 
 | Call | What it does |
 |---|---|
-| `vars.Log(value)` | Writes `[info] [Game] value` to the LiveSplit log, the same place `print` writes to. `Initialize` sets it. The text is `value.ToString()` and `null` is an empty line. |
+| `vars.Log(value)` | Writes `[Game] value` to the LiveSplit log, the same place `print` writes to. `Initialize` sets it. The text is `value.ToString()` and `null` is an empty line. |
 | `vars.LogFormat("hp: {0}", hp)` | Same with a format string. It writes a number like `1.5` on every Windows language. |
 | `LogToFile(path, logLevel, maxLines, linesToErase)` | Adds a log file in the folder of the script. Every argument is optional. The file erases its oldest lines when it grows past `maxLines`. |
 
-`vars.AslHelp.Log` and `vars.AslHelp.LogFormat` work too. The plugin writes its own lines under `[asl-help]`, like `[info] [asl-help] version: 1.0`. The lines of AslHelp.Memory go there too, like a failed read at the `trace` level. With `logLevel` at `trace`, a line of the script ends with its action and its line in the script, like `[info] [Game] hp: 5 (update @ Game.asl:42)`. An error in a script action shows the frames of the code that threw instead of the frames of LiveSplit. The log files of the script get the error too. A script with log files needs `Shutdown()` in `shutdown {}`. Without it the files stay open until LiveSplit closes.
+`vars.AslHelp.Log` and `vars.AslHelp.LogFormat` work too. The plugin writes its own lines under `[asl-help]`, like `[asl-help] version: 1.0`. The lines of AslHelp.Memory go there too, like a failed read at the `trace` level. Warnings and errors have their level in front, like `[warn] [asl-help]`. Every line has it when `logLevel` is `debug` or `trace`. The `trace` level also ends a line of the script with its action and its line in the script, like `[info] [Game] hp: 5 (update @ Game.asl:42)`. An error in a script action shows the frames of the code that threw instead of the frames of LiveSplit. The log files of the script get the error too. A script with log files needs `Shutdown()` in `shutdown {}`. Without it the files stay open until LiveSplit closes.
 
 ## Timer
 

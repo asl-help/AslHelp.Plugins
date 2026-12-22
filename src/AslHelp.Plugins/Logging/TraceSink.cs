@@ -17,7 +17,7 @@ internal sealed class TraceSink(
     LogLevel minimumLevel) : ILogSink
 {
     // Leave the timestamp out, because LiveSplit stamps the lines of its log itself.
-    private readonly LogFormatter _formatter = LogFormatter.Create(minimumLevel, includeTimestamp: false);
+    private readonly LogFormatter _formatter = SinkFormatter.Create(minimumLevel, includeTimestamp: false);
 
     /// <inheritdoc/>
     public LogLevel MinimumLevel { get; } = minimumLevel;

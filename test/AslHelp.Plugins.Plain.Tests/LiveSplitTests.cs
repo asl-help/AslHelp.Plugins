@@ -27,10 +27,10 @@ public sealed class LiveSplitTests
     private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(5);
 
     // The script writes this line once the watcher saw the counter of the target change.
-    private static readonly Regex _counterLine = new(@"\[info\] \[Plain\] counter: (\d+) -> (\d+)$");
+    private static readonly Regex _counterLine = new(@"\d\] \[Plain\] counter: (\d+) -> (\d+)$");
 
     // The script writes this line once the array watcher saw the counter of the target change.
-    private static readonly Regex _valuesLine = new(@"\[info\] \[Plain\] values: (\d+) -> (\d+)$");
+    private static readonly Regex _valuesLine = new(@"\d\] \[Plain\] values: (\d+) -> (\d+)$");
 
     private bool _exited;
     private string? _folder;

@@ -79,7 +79,7 @@ public sealed class ScriptCompilerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(pathError, Does.Contain(Path.Combine(_folder, "missing.jsonc")));
-            Assert.That(_trace!.Texts, Does.Contain("[info] [Live] hp: 5"));
+            Assert.That(_trace!.Texts, Does.Contain("[Live] hp: 5"));
         }
     }
 
@@ -106,7 +106,7 @@ public sealed class ScriptCompilerTests
         {
             Assert.That(phase, Is.EqualTo("NotRunning"));
             Assert.That(_host.Settings.Select(static setting => setting.Id), Is.EqualTo(["splits", "boss"]));
-            Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] 5", "[info] [Game] hp: 6"]));
+            Assert.That(_trace!.Texts, Is.EqualTo(["[Game] 5", "[Game] hp: 6"]));
             Assert.That(File.Exists(Path.Combine(_folder, "Game.log")), Is.True);
         }
     }

@@ -52,8 +52,8 @@ public sealed class PluginBaseLogTests
             Assert.That(_host.Vars["LogFormat"], Is.InstanceOf<LogFormatWriter>());
             Assert.That(_trace!.Lines, Is.EqualTo(
             [
-                (TraceEventType.Information, "[info] [Game] hp: 5"),
-                (TraceEventType.Information, "[info] [Game] hp: 6, mp: 1.5"),
+                (TraceEventType.Information, "[Game] hp: 5"),
+                (TraceEventType.Information, "[Game] hp: 6, mp: 1.5"),
             ]));
         }
     }
@@ -135,7 +135,7 @@ public sealed class PluginBaseLogTests
         _plugin.Log("hp: 5");
         _plugin.Shutdown();
 
-        Assert.That(File.ReadAllText(Path.Combine(_folder, "scripts", "run.log")), Does.Contain("[info] [Game] hp: 5"));
+        Assert.That(File.ReadAllText(Path.Combine(_folder, "scripts", "run.log")), Does.Match(@"\d\] \[Game\] hp: 5"));
     }
 
     // The default file is the game name with .log.
@@ -148,7 +148,7 @@ public sealed class PluginBaseLogTests
         _plugin.Log("hp: 5");
         _plugin.Shutdown();
 
-        Assert.That(File.ReadAllText(Path.Combine(_folder, "scripts", "Live.log")), Does.Contain("[info] [Live] hp: 5"));
+        Assert.That(File.ReadAllText(Path.Combine(_folder, "scripts", "Live.log")), Does.Match(@"\d\] \[Live\] hp: 5"));
     }
 
     // A script can't write files outside its folder, also not into a folder that starts with the same name.
@@ -231,7 +231,7 @@ public sealed class PluginBaseLogTests
         _plugin.Log("hp: 5");
         _plugin.Shutdown();
 
-        Assert.That(File.ReadAllText(Path.Combine(_folder, "scripts", "Live_ Part 2.log")), Does.Contain("[info] [Live: Part 2] hp: 5"));
+        Assert.That(File.ReadAllText(Path.Combine(_folder, "scripts", "Live_ Part 2.log")), Does.Match(@"\d\] \[Live: Part 2\] hp: 5"));
     }
 
     // A path Windows can't have fails in the call with the path, not with an exception of Path.
@@ -361,7 +361,7 @@ public sealed class PluginBaseLogTests
         _plugin.Log("boss: ü 日本");
         _plugin.Shutdown();
 
-        Assert.That(File.ReadAllText(Path.Combine(_folder, "scripts", "läufe 日本.log")), Does.Contain("[info] [Game] boss: ü 日本"));
+        Assert.That(File.ReadAllText(Path.Combine(_folder, "scripts", "läufe 日本.log")), Does.Match(@"\d\] \[Game\] boss: ü 日本"));
     }
 
     // A 1 MB line reaches the file in 1 piece.
@@ -387,7 +387,7 @@ public sealed class PluginBaseLogTests
         _plugin.Log(null);
         _plugin.LogAt(LogLevel.Warning, null);
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] ", "[warn] [asl-help] "]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[Game] ", "[warn] [asl-help] "]));
     }
 
     // A call from outside of an action, like a thread the script started, doesn't have a line.
@@ -436,7 +436,7 @@ public sealed class PluginBaseLogTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] hp: 5"]));
+            Assert.That(_trace!.Texts, Is.EqualTo(["[Game] hp: 5"]));
             Assert.That(
                 File.ReadAllText(Path.Combine(_folder, "scripts", "run.log")),
                 Does.Contain("[info] [Game] hp: 5 (split @ Game.asl:7)"));
@@ -473,7 +473,7 @@ public sealed class PluginBaseLogTests
             CultureInfo.CurrentCulture = culture;
         }
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] 1,5", "[info] [Game] mp: 2.5"]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[Game] 1,5", "[Game] mp: 2.5"]));
     }
 
     // vars.LogFormat with only a format binds the empty params array through dynamic.
@@ -485,7 +485,7 @@ public sealed class PluginBaseLogTests
 
         logFormat("start");
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] start"]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[Game] start"]));
     }
 
     // A script that passes a single null value passes it as the params array, so a null array is an empty one.
@@ -498,7 +498,7 @@ public sealed class PluginBaseLogTests
         _plugin.LogFormat("start", null);
         logFormat("split", null);
 
-        Assert.That(_trace!.Texts, Is.EqualTo(["[info] [Game] start", "[info] [Game] split"]));
+        Assert.That(_trace!.Texts, Is.EqualTo(["[Game] start", "[Game] split"]));
     }
 
     // A placeholder past the arguments is a mistake in the script, so the call throws.
