@@ -19,7 +19,6 @@ init
 {
     vars.AslHelp.Watchers["hp"] = vars.AslHelp.Unreal.GWorld.AuthorityGameMode.Stats.Hp;
     vars.AslHelp.Watchers["lives"] = vars.AslHelp.Watch<int>(0x1234, 0x10);
-    vars.AslHelp.Load();
 }
 
 update
@@ -44,7 +43,6 @@ shutdown
 |---|---|---|
 | `Initialize()`, `Initialize("game.jsonc")`, `Initialize(new { gameName = "Game" })` | `startup {}`, once | Sets up the plugin with the default options, an options file beside the script or an anonymous object with the keys of the file in any letter case. Throws in any other action. |
 | `Watchers["hp"] = x` | `init {}` | Registers a LiveSplit watcher or the watcher of a chain under a name. |
-| `Load()` | last line of `init {}` | Finishes the setup of the watchers. |
 | `Update()` | 1st line of `update {}` | Updates every watcher of `Watchers` and every file watcher, 1 read each. Chains with the same start read it once. It also logs why a watcher of the plugin failed to read. |
 | `Watchers.MapTo(current)` | `update {}` | Writes the value of each watcher into `current`, so `current.hp` works. It doesn't read anything. |
 | `Exit()` | `exit {}` | Closes the game's memory and removes the watchers. |
@@ -113,7 +111,6 @@ startup
 init
 {
     vars.AslHelp.Watchers["hp"] = vars.AslHelp.Watch<int>(0x1234, 0x10);
-    vars.AslHelp.Load();
 }
 
 update
@@ -151,7 +148,6 @@ init
     var item = vars.AslHelp.Unreal.GetPackage("/Script/Game").GetClass("Item").GetInstances()[0];
     vars.AslHelp.Watchers["item"] = item.ItemName;
     vars.Log("engine: " + vars.AslHelp.Unreal.EngineVersion);
-    vars.AslHelp.Load();
 }
 
 update
@@ -257,8 +253,6 @@ init
             vars.AslHelp.Watchers["hp"] = mode.PlayerStats.Health;
             break;
     }
-
-    vars.AslHelp.Load();
 }
 ```
 
@@ -344,8 +338,6 @@ init
             vars.AslHelp.Watchers["hp"] = vars.AslHelp.Watch<int>(0x1250, 0x10);
             break;
     }
-
-    vars.AslHelp.Load();
 }
 ```
 

@@ -516,20 +516,6 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
-    ///     Ends the setup of the watchers that <c>init {}</c> registered. Call it as the last line of <c>init {}</c>.
-    /// </summary>
-    /// <remarks>
-    ///     Only checks the state of the plugin, because the watchers of this library don't need a setup step.
-    /// </remarks>
-    /// <exception cref="InvalidOperationException">
-    ///     <see cref="Initialize()"/> didn't run yet or <see cref="Shutdown"/> already ran.
-    /// </exception>
-    public void Load()
-    {
-        ThrowIfNotReady();
-    }
-
-    /// <summary>
     ///     Closes the memory of the game process and removes every watcher. Call it in <c>exit {}</c>.
     /// </summary>
     /// <remarks>
