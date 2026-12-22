@@ -86,7 +86,7 @@ public sealed class UnrealClassSurface
     ///     Finds the property called <paramref name="name"/> on this class or a class up its super chain.
     /// </summary>
     /// <remarks>
-    ///     Ignores case like the engine, but a property with the exact name wins.
+    ///     Names are case-sensitive.
     /// </remarks>
     /// <param name="name">The name of the property.</param>
     /// <returns>

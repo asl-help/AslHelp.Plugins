@@ -116,21 +116,26 @@ public sealed class PluginPlayerTests
         }
     }
 
-    // A package, a class and a property each match a name in another letter case and keep the name of the game.
+    // A package, a class, a property, a chain member and Count each throw in another case.
     [Test]
-    public void GetPackage_NamesInAnotherCase_FindThePackageTheClassAndTheProperty()
+    public void GetPackage_NamesInAnotherCase_Throw()
     {
         using var player = FixturePlayer.Lock();
         dynamic plugin = Init(player);
 
-        var package = plugin.Unreal.GetPackage("/script/fixture");
+        var package = plugin.Unreal.GetPackage("/Script/Fixture");
+        var data = plugin.Unreal.GWorld.AuthorityGameMode.FixtureData;
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(package.ToString(), Is.EqualTo("/Script/Fixture"));
-            Assert.That(package.GetClass("fixturedata").ToString(), Is.EqualTo("FixtureData"));
-            Assert.That(package.fixturedata.ToString(), Is.EqualTo("FixtureData"));
-            Assert.That(package.FixtureData.GetProperty("intvalue").ToString(), Does.StartWith("IntProperty IntValue @ 0x"));
+            Assert.That(() => plugin.Unreal.GetPackage("/script/fixture"), Throws.InvalidOperationException.With.Message.Contains("/script/fixture"));
+            Assert.That(
+                () => package.GetClass("fixturedata"),
+                Throws.InvalidOperationException.With.Message.EqualTo("Package /Script/Fixture doesn't have a class fixturedata."));
+            Assert.That(() => package.fixturedata, Throws.InvalidOperationException.With.Message.Contains("fixturedata"));
+            Assert.That(() => package.FixtureData.GetProperty("intvalue"), Throws.InvalidOperationException.With.Message.Contains("intvalue"));
+            Assert.That(() => plugin.Read(data.hp), Throws.InvalidOperationException.With.Message.Contains("property hp"));
+            Assert.That(() => plugin.Read(data.Items.count), Throws.InvalidOperationException.With.Message.Contains("member count"));
         }
     }
 

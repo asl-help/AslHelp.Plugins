@@ -59,8 +59,11 @@ public sealed class UnrealSurface
     public MemberChain GWorld => new(_unrealGame.GWorld);
 
     /// <summary>
-    ///     Finds the loaded package called <paramref name="name"/>, ignoring case.
+    ///     Finds the loaded package called <paramref name="name"/>.
     /// </summary>
+    /// <remarks>
+    ///     Names are case-sensitive.
+    /// </remarks>
     /// <param name="name">The name of the package, like <c>/Script/Engine</c> or <c>Engine</c> on Unreal Engine 3.</param>
     /// <returns>
     ///     The package.
