@@ -11,6 +11,7 @@
     <PackageVersion Include="AslHelp.Engines.Unreal" Version="1.0.0-preview.5" />
     <PackageVersion Include="AslHelp.Logging" Version="1.0.0-preview.2" />
     <PackageVersion Include="AslHelp.Memory" Version="1.0.0-preview.4" />
+    <PackageVersion Include="AslHelp.Memory.Patching" Version="1.0.0-preview.4" />
     <PackageVersion Include="AslHelp.Memory.Remote" Version="1.0.0-preview.4" />
     <PackageVersion Include="AslHelp.Options" Version="1.0.0-preview.2" />
     <PackageVersion Include="AslHelp.Results" Version="1.0.0-preview.2" />

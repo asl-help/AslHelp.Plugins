@@ -2,6 +2,7 @@ using AslHelp.Logging;
 using AslHelp.Memory.Remote;
 using AslHelp.Options;
 using AslHelp.Plugins.Errors;
+using AslHelp.Plugins.Functions;
 using AslHelp.Plugins.Hosting;
 using AslHelp.Plugins.Logging;
 using AslHelp.Plugins.Options;
@@ -29,7 +30,7 @@ namespace AslHelp.Plugins;
 [SuppressMessage(
     "Design",
     "CA1001:Types that own disposable fields should be disposable",
-    Justification = "Shutdown closes the memory and the log files.")]
+    Justification = "Shutdown restores the patched functions and closes the memory and the log files.")]
 public abstract partial class PluginBase
 {
     private readonly List<FileWatcher> _fileWatchers = [];
@@ -40,6 +41,7 @@ public abstract partial class PluginBase
     private readonly TickCounter _ticks = new();
 
     private TimingAlerts? _alerts;
+    private CallCounters? _callCounters;
     private Process? _clearedGame;
     private ScriptExceptionFormatter? _formatter;
     private bool _initialized;
@@ -516,7 +518,8 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
-    ///     Closes the memory of the game process and removes every watcher. Call it in <c>exit {}</c>.
+    ///     Puts the original code of every patched function back, closes the memory of the game process and removes every watcher.
+    ///     Call it in <c>exit {}</c>.
     /// </summary>
     /// <remarks>
     ///     The plugin does the same when the game process changes, so a script without this call recovers on the next tick.
@@ -532,8 +535,8 @@ public abstract partial class PluginBase
     }
 
     /// <summary>
-    ///     Closes the memory of the game process and the log files and removes every watcher for good. Call it in
-    ///     <c>shutdown {}</c>.
+    ///     Puts the original code of every patched function back, closes the memory of the game process and the log files and
+    ///     removes every watcher for good. Call it in <c>shutdown {}</c>.
     /// </summary>
     /// <remarks>
     ///     Every later call that reads the game throws.
@@ -715,6 +718,7 @@ public abstract partial class PluginBase
         // Keep the error until the process changes, so each use repeats why the plugin can't read the game.
         if (RemoteProcessMemory.Open(game, _log!.PluginLogger).TryUnwrap(out var remote, out var error))
         {
+            _callCounters = new(remote, game, _log);
             _memory = new(remote);
         }
         else
@@ -733,6 +737,9 @@ public abstract partial class PluginBase
 
     private void Detach()
     {
+        // Restore the patched functions before the memory closes, because restoring the code writes to the game.
+        _callCounters?.Dispose();
+        _callCounters = null;
         _memory?.Close();
         _memory = null;
         _openError = null;

@@ -79,12 +79,15 @@ shutdown
 | `Watch<float>(0x1234, 0x10)` | a number, a `bool` or another struct |
 | `WatchArray<byte>(4, 0x1234, 0x18)` | 4 values in a row |
 | `WatchString(64, ReadStringType.UTF8, 0x1234, 0x20, 0x0)` | text up to the 1st 0 |
+| `GetFunction(0x1234).Calls` | number of calls of a function |
 
 The length of a string counts bytes for `ASCII` and `UTF8` but chars for `UTF16`. LiveSplit always counts bytes, so its 64 for a UTF-16 string is 32 here. `AutoDetect` counts in the unit of the encoding it finds.
 
-These are LiveSplit watchers with `Current`, `Old` and `Changed`. A failed read sets the value to 0 or `null`, unless you set `FailAction` to `MemoryWatcher.ReadFailAction.DontUpdate`. The log shows why it failed.
+These are LiveSplit watchers with `Current`, `Old` and `Changed`. A failed read sets the value to 0 or `null`, unless you set `FailAction` to `MemoryWatcher.ReadFailAction.DontUpdate`. `Calls` starts with `DontUpdate`. The log shows why a read failed.
 
 They also work in your own `MemoryWatcherList` with `UpdateAll(game)`. Set the `Name` of a watcher to look it up there.
+
+`Calls` counts from the 1st `Update()`, which patches the function in the game. `Exit()` and `Shutdown()` put the original code back. A function that 2 scripts patch can stay patched until the game exits. When the function can't be patched, the count stays at 0 and the log shows why.
 
 ## Pointer paths
 
@@ -94,7 +97,7 @@ They also work in your own `MemoryWatcherList` with `UpdateAll(game)`. Set the `
 | another module | `Watch<int>("game.dll", 0x1234, 0x10)` |
 | address | `Watch<int>(address, 0x10)` |
 
-The offsets work like in a LiveSplit `DeepPointer`. An address is an `IntPtr`, for example from a scan. A module has to be loaded before you create the watcher.
+The offsets work like in a LiveSplit `DeepPointer`. An address is an `IntPtr`, for example from a scan. A module has to be loaded before you create the watcher. `GetFunction` takes the same starts without any offsets after them.
 
 ## Memory and scans
 

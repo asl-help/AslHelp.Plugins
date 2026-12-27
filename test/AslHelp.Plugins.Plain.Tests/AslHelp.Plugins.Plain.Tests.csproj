@@ -25,6 +25,7 @@
   <ItemGroup>
     <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/FakeScriptHost.cs" Link="FakeScriptHost.cs" />
     <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/FakeScriptTimer.cs" Link="FakeScriptTimer.cs" />
+    <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/FunctionCode.cs" Link="FunctionCode.cs" />
     <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/LiveSplitFolder.cs" Link="LiveSplitFolder.cs" />
     <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/TestAssembly.cs" Link="TestAssembly.cs" />
   </ItemGroup>

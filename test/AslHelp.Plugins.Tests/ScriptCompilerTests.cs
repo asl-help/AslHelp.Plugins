@@ -190,6 +190,36 @@ public sealed class ScriptCompilerTests
         Assert.That(run(_plugin!, _host.Vars), Is.EqualTo("23117,23117,1234,1234,MZ,hp,90,0,1234,MZ,hp,23117,1234,77,1234,1234,4321,5678,5,23117"));
     }
 
+    // The binder picks each form of GetFunction by the type of the start. The script doesn't update the watchers, because the game is
+    // the test process and a patch suspends its threads.
+    [Test]
+    public void Script_CompiledAsCSharp5_GetsFunctionsThroughEveryLocationForm()
+    {
+        _host.Game = _game;
+        var run = Compile("""
+            public static object Run(dynamic plugin, dynamic vars)
+            {
+                plugin.Initialize();
+                plugin.Watchers["saves"] = plugin.GetFunction(0x10).Calls;
+                MemoryWatcher<long> calls = plugin.GetFunction("kernel32.dll", 0x10).Calls;
+                return string.Join(",", new object[]
+                {
+                    plugin.GetFunction(0x10),
+                    plugin.GetFunction("kernel32.dll", 0x1234),
+                    plugin.GetFunction(plugin.Memory.MainModule, 0x80000000),
+                    plugin.GetFunction(new IntPtr(0x7FF61234)),
+                    calls.Current == plugin.Watchers["saves"].Current,
+                });
+            }
+            """);
+
+        string module = _game!.MainModule.ModuleName;
+
+        Assert.That(
+            run(_plugin!, _host.Vars),
+            Is.EqualTo($"{module}+0x10,kernel32.dll+0x1234,{module}+0x80000000,0x7FF61234,True").IgnoreCase);
+    }
+
     // The binder reads Current and Old of an array watcher as arrays for every location form, also while they are null.
     [Test]
     public void Script_CompiledAsCSharp5_ReadsArrayWatchersOfEveryLocationForm()

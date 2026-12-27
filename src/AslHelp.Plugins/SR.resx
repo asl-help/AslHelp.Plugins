@@ -24,6 +24,12 @@
   <data name="AlertRealTime" xml:space="preserve">
     <value>The auto splitter of {0} uses Real Time. Switch the timer to Real Time?</value>
   </data>
+  <data name="FunctionEntryUnreadable" xml:space="preserve">
+    <value>'{0}' can't be read: {1}</value>
+  </data>
+  <data name="FunctionNotPatched" xml:space="preserve">
+    <value>'{0}' can't be patched: {1}</value>
+  </data>
   <data name="GameAccessDenied" xml:space="preserve">
     <value>{0}. A game that runs as admin needs LiveSplit to run as admin too.</value>
   </data>
