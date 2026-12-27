@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+- Added `GetFunction` for a function at an offset into the main module, an offset into a module or an address. Its `Calls` is a `PluginWatcher<long>` with the number of calls since the 1st update, like `Watchers["saves"] = GetFunction("game.dll", 0x1234).Calls`.
+
+### Changed
+- The plugins build on AslHelp.Memory and AslHelp.Memory.Patching 1.0.0-preview.4.
+
 ## [1.0.0-preview.3] - 2026-12-22
 
 ### Added

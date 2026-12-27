@@ -1,8 +1,6 @@
 using AslHelp.Plugins.Tests;
-using Microsoft.CSharp;
 using NUnit.Framework;
 using System;
-using System.CodeDom.Compiler;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -257,7 +255,9 @@ public sealed class LiveSplitTests
         string components = Path.Combine(copy, "Components");
         CopyPlugin(components);
 
-        string standInPath = CompileStandIn(Path.Combine(folder, "stand-in.dll"));
+        // Compile a Plugin type with only a Name property, so the edited script shows which file it loaded. A copy at
+        // Components/lock-probe.dll shows the lock of the component scan, so the scan never loads the real plugin.
+        string standInPath = TestAssembly.Compile(new([], Path.Combine(folder, "stand-in.dll")), StandInSource);
         string lockProbePath = Path.Combine(components, "lock-probe.dll");
         File.Copy(standInPath, lockProbePath);
 
@@ -358,19 +358,6 @@ public sealed class LiveSplitTests
 
         File.Copy(merged + ".dll", Path.Combine(components, PluginFile));
         File.Copy(merged + ".pdb", Path.Combine(components, PluginFile + ".pdb"));
-    }
-
-    // Compile a Plugin type with only a Name property, so the edited script shows which file it loaded. A copy at
-    // Components/lock-probe.dll shows the lock of the component scan, so the scan never loads the real plugin.
-    private static string CompileStandIn(string path)
-    {
-        using CSharpCodeProvider provider = new();
-        CompilerParameters parameters = new([], path);
-
-        var results = provider.CompileAssemblyFromSource(parameters, StandInSource);
-        Assert.That(results.Errors.HasErrors, Is.False, () => string.Join("\n", results.Errors.Cast<CompilerError>()));
-
-        return path;
     }
 
     // Write startup errors to a file, because LiveSplit only logs a failed action to its own log. init {} throws on

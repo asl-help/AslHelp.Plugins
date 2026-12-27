@@ -412,9 +412,9 @@ public sealed class FileWatcherTests
         long allocated = long.MaxValue;
         for (int run = 0; run < 3; run++)
         {
-            long before = AllocatedBytes();
+            long before = AllocationMonitor.ReadBytes();
             RunTicks(watcher, Iterations);
-            allocated = Math.Min(allocated, AllocatedBytes() - before);
+            allocated = Math.Min(allocated, AllocationMonitor.ReadBytes() - before);
         }
 
         Assert.That(allocated, Is.LessThan(Iterations));
@@ -434,14 +434,6 @@ public sealed class FileWatcherTests
         _ = watcher.Update(null);
 
         return [.. watcher.Lines];
-    }
-
-    // Collect first, because the monitor only adds the allocations of a thread to the total at a collection.
-    private static long AllocatedBytes()
-    {
-        GC.Collect();
-
-        return AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize;
     }
 
     private void Append(string text)

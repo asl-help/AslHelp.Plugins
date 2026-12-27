@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 
 namespace AslHelp.Plugins.Tests;
 
@@ -33,6 +35,24 @@ internal sealed class TraceRecorder : TraceListener
                 yield return line;
             }
         }
+    }
+
+    /// <summary>
+    ///     Finds the recorded lines that contain a label and cuts each so it starts at the label.
+    /// </summary>
+    /// <param name="label">The label.</param>
+    /// <returns>
+    ///     The cut lines with their types, in order.
+    /// </returns>
+    public (TraceEventType Type, string Text)[] LinesFrom(string label)
+    {
+        // Cut the level and the game name, so a test compares the text of the plugin.
+        return
+        [
+            .. Lines
+                .Where(line => line.Line.Contains(label))
+                .Select(line => (line.Type, line.Line.Substring(line.Line.IndexOf(label, StringComparison.Ordinal)))),
+        ];
     }
 
     // Record this overload, because Trace.TraceInformation(string) passes its line here with null arguments.

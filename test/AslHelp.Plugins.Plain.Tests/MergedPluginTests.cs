@@ -65,7 +65,7 @@ public sealed class MergedPluginTests
         Assert.That(missing, Is.Empty);
     }
 
-    // ILRepack drops a 2nd resource with the same name, so the SR of each of the 7 merged assemblies has its own resource name.
+    // ILRepack drops a 2nd resource with the same name, so the SR of each of the 8 merged assemblies has its own resource name.
     [Test]
     public void SR_OfEveryMergedAssembly_ReadsItsResources()
     {
@@ -76,7 +76,7 @@ public sealed class MergedPluginTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(resourceManagers, Has.Length.EqualTo(7));
+            Assert.That(resourceManagers, Has.Length.EqualTo(8));
             Assert.That(
                 resourceManagers.Select(static manager => manager.GetResourceSet(CultureInfo.InvariantCulture, true, true)?.Cast<DictionaryEntry>()),
                 Has.All.Not.Empty);
@@ -101,6 +101,7 @@ public sealed class MergedPluginTests
                     "AslHelp.Plugins.Members.MemberChain",
                     "AslHelp.Plugins.Members.StructMembers",
                     "AslHelp.Plugins.PluginBase",
+                    "AslHelp.Plugins.PluginFunction",
                     "AslHelp.Plugins.PluginMemory",
                     "AslHelp.Plugins.PluginModule",
                     "AslHelp.Plugins.PluginModules",

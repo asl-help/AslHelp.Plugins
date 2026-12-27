@@ -21,6 +21,7 @@ namespace AslHelp.Plugins.Watching;
 ///         <see cref="Update"/> doesn't use its process, because the plugin reads the game it opened.
 ///         A failed read logs its reason once, like <c>watcher hp: reason</c>. The read sets the value to 0, because
 ///         <c>FailAction</c> starts at <c>SetZeroOrNull</c> and not at the <c>DontUpdate</c> of LiveSplit.
+///         Only <see cref="PluginFunction.Calls"/> starts at <c>DontUpdate</c>, so a failed read keeps the count.
 ///     </para>
 /// </remarks>
 /// <typeparam name="T">The type of the value.</typeparam>

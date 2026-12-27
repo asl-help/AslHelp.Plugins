@@ -74,7 +74,7 @@ public sealed class PluginBaseWatcherCheckTests
         FakeWatcherSource<int> source = new(1) { Error = new FakeError("The pointer is 0.") };
         _plugin!.Watchers["hp"] = source;
 
-        Update(1);
+        _plugin.Update(1);
 
         Assert.That(WatcherLines("hp").Select(static line => line.Text), Is.EqualTo(["watcher hp: The pointer is 0."]));
     }
@@ -329,7 +329,7 @@ public sealed class PluginBaseWatcherCheckTests
 
         _plugin.Exit();
         source.Created[0].ReadError = new FakeError("The pointer is 0.");
-        Update(200);
+        _plugin.Update(200);
 
         using (Assert.EnterMultipleScope())
         {
@@ -357,11 +357,9 @@ public sealed class PluginBaseWatcherCheckTests
         long allocated = long.MaxValue;
         for (int run = 0; run < 3; run++)
         {
-            GC.Collect();
-            long before = AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize;
+            long before = AllocationMonitor.ReadBytes();
             RunTicks(watchers, current, Iterations);
-            GC.Collect();
-            allocated = Math.Min(allocated, AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize - before);
+            allocated = Math.Min(allocated, AllocationMonitor.ReadBytes() - before);
         }
 
         Assert.That(allocated, Is.LessThan(Iterations));
@@ -418,14 +416,6 @@ public sealed class PluginBaseWatcherCheckTests
             ]));
     }
 
-    private void Update(int count)
-    {
-        for (int i = 0; i < count; i++)
-        {
-            _plugin!.Update();
-        }
-    }
-
     private void UpdateAll(MemoryWatcherList watchers, int count)
     {
         for (int i = 0; i < count; i++)
@@ -443,16 +433,8 @@ public sealed class PluginBaseWatcherCheckTests
         }
     }
 
-    // Cut the level and the game name, so a test compares the text of the plugin.
     private (TraceEventType Type, string Text)[] WatcherLines(string name)
     {
-        string label = "watcher " + name + ": ";
-
-        return
-        [
-            .. _trace!.Lines
-                .Where(line => line.Line.Contains(label))
-                .Select(line => (line.Type, line.Line.Substring(line.Line.IndexOf(label, StringComparison.Ordinal)))),
-        ];
+        return _trace!.LinesFrom("watcher " + name + ": ");
     }
 }

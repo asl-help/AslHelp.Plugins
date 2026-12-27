@@ -1,6 +1,6 @@
 using AslHelp.Plugins.Tests;
-using Microsoft.CSharp;
 using NUnit.Framework;
+using NUnit.Framework.Constraints;
 using System;
 using System.CodeDom.Compiler;
 using System.Diagnostics;
@@ -26,6 +26,9 @@ public sealed class LiveSplitTests
     // Wait 5 minutes, because the 1st compile of a script took 27 s on a busy machine.
     private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(5);
 
+    // The script writes this line once the watcher saw the target call its function.
+    private static readonly Regex _callsLine = new(@"\d\] \[Plain\] calls: (\d+) -> (\d+)$");
+
     // The script writes this line once the watcher saw the counter of the target change.
     private static readonly Regex _counterLine = new(@"\d\] \[Plain\] counter: (\d+) -> (\d+)$");
 
@@ -48,7 +51,10 @@ public sealed class LiveSplitTests
         LiveSplitFolder.Copy(liveSplit, copy);
         CopyPlugin(Path.Combine(copy, "Components"));
 
-        string targetPath = CompileTarget(_folder);
+        // Compile the target with the compiler of .NET Framework, so the test doesn't need a checked-in exe.
+        CompilerParameters targetParameters = new(["System.dll"], Path.Combine(_folder, TargetName + ".exe")) { GenerateExecutable = true };
+        string targetPath = TestAssembly.Compile(targetParameters, TargetSource());
+
         string rootPath = Path.Combine(_folder, "root.txt");
         string resultPath = Path.Combine(_folder, "result.txt");
         string scriptPath = Path.Combine(_folder, "plain.asl");
@@ -94,17 +100,25 @@ public sealed class LiveSplitTests
     [Test]
     public void Script_WatchesAValueOfTheTarget_LogsItsChange()
     {
-        AssertCountsUp(_counterLine);
+        AssertCountsUp(_counterLine, Is.GreaterThanOrEqualTo(TargetStart));
     }
 
     // The script reads Old[0] and Current[0] of an array watcher of the merged plugin through dynamic and sees the counter go up.
     [Test]
     public void Script_WatchesAnArrayOfTheTarget_LogsItsChange()
     {
-        AssertCountsUp(_valuesLine);
+        AssertCountsUp(_valuesLine, Is.GreaterThanOrEqualTo(TargetStart));
     }
 
-    private void AssertCountsUp(Regex changeLine)
+    // The merged plugin patches the target from inside LiveSplit and the count of its function goes up from 0. It goes up from 1 when
+    // the target calls the function between the patch and the 1st read.
+    [Test]
+    public void Script_WatchesTheCallsOfAFunction_LogsTheirCount()
+    {
+        AssertCountsUp(_callsLine, Is.LessThanOrEqualTo(1));
+    }
+
+    private void AssertCountsUp(Regex changeLine, IResolveConstraint start)
     {
         var match = _lines.Select(line => changeLine.Match(line)).FirstOrDefault(static match => match.Success);
 
@@ -115,7 +129,7 @@ public sealed class LiveSplitTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(old, Is.GreaterThanOrEqualTo(TargetStart), Describe);
+            Assert.That(old, start, Describe);
             Assert.That(current, Is.GreaterThan(old), Describe);
         }
     }
@@ -140,7 +154,7 @@ public sealed class LiveSplitTests
             _lines = LiveSplitFolder.ReadLines(logPath);
             _resultLines = LiveSplitFolder.ReadLines(resultPath);
 
-            bool done = _lines.Any(static line => _counterLine.IsMatch(line)) && _lines.Any(static line => _valuesLine.IsMatch(line));
+            bool done = new[] { _callsLine, _counterLine, _valuesLine }.All(regex => _lines.Any(regex.IsMatch));
             if (done || process.HasExited || clock.Elapsed > _timeout)
             {
                 return;
@@ -156,19 +170,6 @@ public sealed class LiveSplitTests
         string merged = Path.Combine(TestContext.CurrentContext.TestDirectory, "merged", PluginFile + ".dll");
 
         File.Copy(merged, Path.Combine(components, PluginFile));
-    }
-
-    // Compile the target with the compiler of .NET Framework, so the test doesn't need a checked-in exe.
-    private static string CompileTarget(string folder)
-    {
-        string path = Path.Combine(folder, TargetName + ".exe");
-        using CSharpCodeProvider provider = new();
-        CompilerParameters parameters = new(["System.dll"], path) { GenerateExecutable = true };
-
-        var results = provider.CompileAssemblyFromSource(parameters, TargetSource());
-        Assert.That(results.Errors.HasErrors, Is.False, () => string.Join("\n", results.Errors.Cast<CompilerError>()));
-
-        return path;
     }
 
     // Wait for root.txt, because the script reads it in init {} once LiveSplit finds the process.
@@ -190,7 +191,7 @@ public sealed class LiveSplitTests
         return target;
     }
 
-    // Allocate a counter, write its address and count it up every 100 ms until stdin closes.
+    // Allocate a counter and a function and write their addresses. Count up and call the function every 100 ms until stdin closes.
     private static string TargetSource()
     {
         return $$"""
@@ -201,12 +202,24 @@ public sealed class LiveSplitTests
 
             public static class Target
             {
+                private const uint CommitAndReserve = 0x3000;
+                private const uint ExecuteReadWrite = 0x40;
+
+                private static readonly byte[] _code = { {{string.Join(", ", FunctionCode.Bytes)}} };
+
+                [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+                private delegate int Function();
+
                 public static void Main(string[] args)
                 {
                     IntPtr counter = Marshal.AllocHGlobal(4);
                     Marshal.WriteInt32(counter, {{TargetStart}});
 
-                    File.WriteAllText(args[0] + ".tmp", counter.ToInt64().ToString());
+                    IntPtr entry = VirtualAlloc(IntPtr.Zero, new UIntPtr((uint)_code.Length), CommitAndReserve, ExecuteReadWrite);
+                    Marshal.Copy(_code, 0, entry, _code.Length);
+                    Function function = (Function)Marshal.GetDelegateForFunctionPointer(entry, typeof(Function));
+
+                    File.WriteAllLines(args[0] + ".tmp", new[] { counter.ToInt64().ToString(), entry.ToInt64().ToString() });
                     File.Move(args[0] + ".tmp", args[0]);
 
                     Thread thread = new Thread(() =>
@@ -215,6 +228,7 @@ public sealed class LiveSplitTests
                         {
                             Thread.Sleep(100);
                             Marshal.WriteInt32(counter, Marshal.ReadInt32(counter) + 1);
+                            function();
                         }
                     });
                     thread.IsBackground = true;
@@ -222,6 +236,9 @@ public sealed class LiveSplitTests
 
                     Console.ReadLine();
                 }
+
+                [DllImport("kernel32.dll")]
+                private static extern IntPtr VirtualAlloc(IntPtr address, UIntPtr size, uint type, uint protection);
             }
             """;
     }
@@ -238,6 +255,7 @@ public sealed class LiveSplitTests
                 {
                     vars.AslHelp = Assembly.Load(File.ReadAllBytes("Components/{{PluginFile}}")).CreateInstance("Plugin");
                     vars.AslHelp.Initialize("plain.jsonc");
+                    vars.CallsLogged = false;
                     vars.CounterLogged = false;
                     vars.ValuesLogged = false;
                 }
@@ -251,7 +269,10 @@ public sealed class LiveSplitTests
             {
                 try
                 {
-                    IntPtr counter = new IntPtr(long.Parse(File.ReadAllText(@"{{rootPath}}")));
+                    string[] addresses = File.ReadAllLines(@"{{rootPath}}");
+                    IntPtr counter = new IntPtr(long.Parse(addresses[0]));
+                    IntPtr function = new IntPtr(long.Parse(addresses[1]));
+                    vars.AslHelp.Watchers["calls"] = vars.AslHelp.GetFunction(function).Calls;
                     vars.AslHelp.Watchers["counter"] = vars.AslHelp.Watch<int>(counter);
                     vars.AslHelp.Watchers["values"] = vars.AslHelp.WatchArray<int>(1, counter);
                 }
@@ -264,8 +285,15 @@ public sealed class LiveSplitTests
             update
             {
                 vars.AslHelp.Update();
+                var calls = vars.AslHelp.Watchers["calls"];
                 var counter = vars.AslHelp.Watchers["counter"];
                 var values = vars.AslHelp.Watchers["values"];
+
+                if (!vars.CallsLogged && calls.Changed)
+                {
+                    vars.Log("calls: " + calls.Old + " -> " + calls.Current);
+                    vars.CallsLogged = true;
+                }
 
                 if (!vars.CounterLogged && counter.Changed && counter.Old != 0)
                 {

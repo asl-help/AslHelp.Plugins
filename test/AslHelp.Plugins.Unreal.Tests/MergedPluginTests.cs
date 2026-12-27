@@ -108,7 +108,7 @@ public sealed class MergedPluginTests
         }
     }
 
-    // ILRepack drops a 2nd resource with the same name, so the SR of each of the 9 merged assemblies has its own resource name.
+    // ILRepack drops a 2nd resource with the same name, so the SR of each of the 10 merged assemblies has its own resource name.
     [Test]
     public void SR_OfEveryMergedAssembly_ReadsItsResources()
     {
@@ -119,7 +119,7 @@ public sealed class MergedPluginTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(resourceManagers, Has.Length.EqualTo(9));
+            Assert.That(resourceManagers, Has.Length.EqualTo(10));
             Assert.That(
                 resourceManagers.Select(static manager => manager.GetResourceSet(CultureInfo.InvariantCulture, true, true)?.Cast<DictionaryEntry>()),
                 Has.All.Not.Empty);
@@ -162,6 +162,7 @@ public sealed class MergedPluginTests
                     // A script only gets it as an object in current, so its MergePluginPublicType item keeps it public.
                     "AslHelp.Plugins.Members.StructMembers",
                     "AslHelp.Plugins.PluginBase",
+                    "AslHelp.Plugins.PluginFunction",
                     "AslHelp.Plugins.PluginMemory",
                     "AslHelp.Plugins.PluginModule",
                     "AslHelp.Plugins.PluginModules",

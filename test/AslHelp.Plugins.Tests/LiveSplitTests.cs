@@ -1,4 +1,3 @@
-using Microsoft.CSharp;
 using NUnit.Framework;
 using System;
 using System.CodeDom.Compiler;
@@ -83,7 +82,11 @@ public sealed class LiveSplitTests
 
         string targetFolder = Path.Combine(_folder, "target");
         Directory.CreateDirectory(targetFolder);
-        string targetPath = CompileTarget(targetFolder);
+
+        // Compile the target with the compiler of .NET Framework, so the test doesn't need a checked-in exe.
+        CompilerParameters targetParameters = new(["System.dll"], Path.Combine(targetFolder, TargetName + ".exe")) { GenerateExecutable = true };
+        string targetPath = TestAssembly.Compile(targetParameters, TargetSource());
+
         string rootPath = Path.Combine(targetFolder, "root.txt");
         string targetScriptPath = Path.Combine(targetFolder, "target.asl");
         string targetLogPath = Path.Combine(targetFolder, "target.log");
@@ -299,19 +302,6 @@ public sealed class LiveSplitTests
 
             Thread.Sleep(_pollInterval);
         }
-    }
-
-    // Compile the target with the compiler of .NET Framework, so the test doesn't need a checked-in exe.
-    private static string CompileTarget(string folder)
-    {
-        string path = Path.Combine(folder, TargetName + ".exe");
-        using CSharpCodeProvider provider = new();
-        CompilerParameters parameters = new(["System.dll"], path) { GenerateExecutable = true };
-
-        var results = provider.CompileAssemblyFromSource(parameters, TargetSource());
-        Assert.That(results.Errors.HasErrors, Is.False, () => string.Join("\n", results.Errors.Cast<CompilerError>()));
-
-        return path;
     }
 
     // Wait for root.txt, because the script reads it in init {} once LiveSplit finds the process.
