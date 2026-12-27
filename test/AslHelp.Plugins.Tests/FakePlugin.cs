@@ -32,4 +32,16 @@ internal sealed class FakePlugin : PluginBase
     {
         Log(level, value);
     }
+
+    /// <summary>
+    ///     Calls <see cref="PluginBase.Update()"/> several times.
+    /// </summary>
+    /// <param name="count">The number of calls.</param>
+    public void Update(int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            Update();
+        }
+    }
 }

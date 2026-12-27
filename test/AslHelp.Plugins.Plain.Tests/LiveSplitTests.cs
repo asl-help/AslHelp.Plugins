@@ -1,5 +1,4 @@
 using AslHelp.Plugins.Tests;
-using Microsoft.CSharp;
 using NUnit.Framework;
 using System;
 using System.CodeDom.Compiler;
@@ -48,7 +47,10 @@ public sealed class LiveSplitTests
         LiveSplitFolder.Copy(liveSplit, copy);
         CopyPlugin(Path.Combine(copy, "Components"));
 
-        string targetPath = CompileTarget(_folder);
+        // Compile the target with the compiler of .NET Framework, so the test doesn't need a checked-in exe.
+        CompilerParameters targetParameters = new(["System.dll"], Path.Combine(_folder, TargetName + ".exe")) { GenerateExecutable = true };
+        string targetPath = TestAssembly.Compile(targetParameters, TargetSource());
+
         string rootPath = Path.Combine(_folder, "root.txt");
         string resultPath = Path.Combine(_folder, "result.txt");
         string scriptPath = Path.Combine(_folder, "plain.asl");
@@ -156,19 +158,6 @@ public sealed class LiveSplitTests
         string merged = Path.Combine(TestContext.CurrentContext.TestDirectory, "merged", PluginFile + ".dll");
 
         File.Copy(merged, Path.Combine(components, PluginFile));
-    }
-
-    // Compile the target with the compiler of .NET Framework, so the test doesn't need a checked-in exe.
-    private static string CompileTarget(string folder)
-    {
-        string path = Path.Combine(folder, TargetName + ".exe");
-        using CSharpCodeProvider provider = new();
-        CompilerParameters parameters = new(["System.dll"], path) { GenerateExecutable = true };
-
-        var results = provider.CompileAssemblyFromSource(parameters, TargetSource());
-        Assert.That(results.Errors.HasErrors, Is.False, () => string.Join("\n", results.Errors.Cast<CompilerError>()));
-
-        return path;
     }
 
     // Wait for root.txt, because the script reads it in init {} once LiveSplit finds the process.

@@ -439,9 +439,9 @@ public sealed class PluginBaseTests
         long allocated = long.MaxValue;
         for (int run = 0; run < 3; run++)
         {
-            long before = AllocatedBytes();
+            long before = AllocationMonitor.ReadBytes();
             RunTicks(plugin, attached, watchers, watcher, current, Iterations);
-            allocated = Math.Min(allocated, AllocatedBytes() - before);
+            allocated = Math.Min(allocated, AllocationMonitor.ReadBytes() - before);
         }
 
         plugin.Shutdown();
@@ -474,9 +474,9 @@ public sealed class PluginBaseTests
         long allocated = long.MaxValue;
         for (int run = 0; run < 3; run++)
         {
-            long before = AllocatedBytes();
+            long before = AllocationMonitor.ReadBytes();
             RunTicks(plugin, watchers, current, Iterations);
-            allocated = Math.Min(allocated, AllocatedBytes() - before);
+            allocated = Math.Min(allocated, AllocationMonitor.ReadBytes() - before);
         }
 
         plugin.Shutdown();
@@ -504,9 +504,9 @@ public sealed class PluginBaseTests
         long allocated = long.MaxValue;
         for (int run = 0; run < 3; run++)
         {
-            long before = AllocatedBytes();
+            long before = AllocationMonitor.ReadBytes();
             RunTicks(plugin, watchers, current, Iterations);
-            allocated = Math.Min(allocated, AllocatedBytes() - before);
+            allocated = Math.Min(allocated, AllocationMonitor.ReadBytes() - before);
         }
 
         plugin.Shutdown();
@@ -533,9 +533,9 @@ public sealed class PluginBaseTests
         long allocated = long.MaxValue;
         for (int run = 0; run < 3; run++)
         {
-            long before = AllocatedBytes();
+            long before = AllocationMonitor.ReadBytes();
             RunTicks(plugin, watchers, current, Iterations);
-            allocated = Math.Min(allocated, AllocatedBytes() - before);
+            allocated = Math.Min(allocated, AllocationMonitor.ReadBytes() - before);
         }
 
         plugin.Shutdown();
@@ -564,9 +564,9 @@ public sealed class PluginBaseTests
         long allocated = long.MaxValue;
         for (int run = 0; run < 3; run++)
         {
-            long before = AllocatedBytes();
+            long before = AllocationMonitor.ReadBytes();
             RunTicks(watchers, game, Iterations);
-            allocated = Math.Min(allocated, AllocatedBytes() - before);
+            allocated = Math.Min(allocated, AllocationMonitor.ReadBytes() - before);
         }
 
         plugin.Shutdown();
@@ -770,14 +770,6 @@ public sealed class PluginBaseTests
             _ = watcher.Current;
             _ = attached.Surface;
         }
-    }
-
-    // Collect first, because the monitor only adds the allocations of a thread to the total at a collection.
-    private static long AllocatedBytes()
-    {
-        GC.Collect();
-
-        return AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize;
     }
 
     private static void Call(FakePlugin plugin, string member)

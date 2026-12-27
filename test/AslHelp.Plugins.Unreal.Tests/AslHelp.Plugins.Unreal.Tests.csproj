@@ -21,11 +21,12 @@
     <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
 
-  <!-- Share the fakes and the LiveSplit helper of the base tests. -->
+  <!-- Share the fakes and the helpers of the base tests. -->
   <ItemGroup>
     <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/FakeScriptHost.cs" Link="FakeScriptHost.cs" />
     <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/FakeScriptTimer.cs" Link="FakeScriptTimer.cs" />
     <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/LiveSplitFolder.cs" Link="LiveSplitFolder.cs" />
+    <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/TestAssembly.cs" Link="TestAssembly.cs" />
     <Compile Include="$(TestPath)/AslHelp.Plugins.Tests/TraceRecorder.cs" Link="TraceRecorder.cs" />
   </ItemGroup>
 
