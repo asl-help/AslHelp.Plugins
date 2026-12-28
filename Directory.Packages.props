@@ -19,7 +19,7 @@
 
   <!-- Shared package versions. -->
   <ItemGroup>
-    <PackageVersion Include="ILRepack.Lib.MSBuild.Task" Version="2.0.48" />
+    <PackageVersion Include="ILRepack.Lib.MSBuild.Task" Version="2.0.49" />
     <PackageVersion Include="System.Memory" Version="4.6.3" />
     <PackageVersion Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
@@ -35,7 +35,7 @@
 
   <!-- Global packages. -->
   <ItemGroup>
-    <GlobalPackageReference Include="Meziantou.Polyfill" Version="1.0.177" />
+    <GlobalPackageReference Include="Meziantou.Polyfill" Version="1.0.178" />
     <GlobalPackageReference Include="Microsoft.CodeAnalysis.ResxSourceGenerator" Version="5.0.0-1.25277.114" />
     <GlobalPackageReference Include="MinVer" Version="8.0.0" />
   </ItemGroup>
